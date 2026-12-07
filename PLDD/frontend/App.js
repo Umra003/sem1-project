@@ -1,0 +1,969 @@
+
+import React, { useState } from 'react';
+
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  TextInput,
+  ScrollView,
+} from 'react-native';
+
+export default function App() {
+  const [screen, setScreen] = useState('welcome');
+
+  // WELCOME SCREEN
+  const WelcomePage = () => (
+    <ScrollView style={styles.page}>
+      <View style={styles.container}>
+
+        {/* NAVIGATION */}
+        <View style={styles.navbar}>
+          <Text style={styles.logo}>✦ LifeSync</Text>
+
+          <View style={styles.navLinks}>
+            <TouchableOpacity onPress={() => setScreen('login')}>
+              <Text style={styles.navLogin}>Log in</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.navButton}
+              onPress={() => setScreen('register')}
+            >
+              <Text style={styles.navButtonText}>
+                Get Started ↗
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* HERO */}
+        <View style={styles.hero}>
+
+          <View style={styles.heroLeft}>
+            <View style={styles.eyebrow}>
+              <Text style={styles.eyebrowText}>
+                A BETTER WAY TO MANAGE YOUR DAY
+              </Text>
+            </View>
+
+            <Text style={styles.heroTitle}>
+              Your life has
+              {'\n'}
+              <Text style={styles.purpleText}>many parts.</Text>
+              {'\n'}
+              Bring them together.
+            </Text>
+
+            <Text style={styles.heroDescription}>
+              From everyday tasks to long-term goals,
+              make space for everything that matters.
+              One organized space, designed around you.
+            </Text>
+
+            <View style={styles.heroButtons}>
+              <TouchableOpacity
+                style={styles.primaryButton}
+                onPress={() => setScreen('register')}
+              >
+                <Text style={styles.primaryButtonText}>
+                  Start your journey →
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setScreen('login')}
+              >
+                <Text style={styles.secondaryButtonText}>
+                  I already have an account
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.trustRow}>
+              <Text style={styles.trustIcon}>✦</Text>
+              <Text style={styles.trustText}>
+                Plan better. Focus deeper. Live smarter.
+              </Text>
+            </View>
+          </View>
+
+          {/* PRODUCT VISUAL */}
+          <View style={styles.visualArea}>
+
+            <View style={styles.decorCircle} />
+
+            <View style={styles.dashboardCard}>
+
+              <View style={styles.cardTop}>
+                <View>
+                  <Text style={styles.cardSmall}>
+                    A GLIMPSE INTO YOUR SPACE
+                  </Text>
+                  <Text style={styles.cardTitle}>
+                    Your day, in sync.
+                  </Text>
+                </View>
+
+                <View style={styles.profileCircle}>
+                  <Text style={styles.profileLetter}>✦</Text>
+                </View>
+              </View>
+
+              <View style={styles.welcomeBanner}>
+                <View style={styles.bannerText}>
+                  <Text style={styles.bannerHeading}>
+                    Make today count.
+                  </Text>
+                  <Text style={styles.bannerSub}>
+                    A little progress adds up.
+                  </Text>
+                </View>
+                <Text style={styles.bannerEmoji}>🌷</Text>
+              </View>
+
+              <Text style={styles.cardSectionTitle}>
+                Your life, organized
+              </Text>
+
+              <View style={styles.previewGrid}>
+                <View style={[styles.previewItem, styles.taskTile]}>
+                  <Text style={styles.tileIcon}>☑</Text>
+                  <Text style={styles.tileTitle}>Tasks</Text>
+                  <Text style={styles.tileSub}>Plan your day</Text>
+                </View>
+
+                <View style={[styles.previewItem, styles.studyTile]}>
+                  <Text style={styles.tileIcon}>📖</Text>
+                  <Text style={styles.tileTitle}>Study</Text>
+                  <Text style={styles.tileSub}>Build consistency</Text>
+                </View>
+
+                <View style={[styles.previewItem, styles.moneyTile]}>
+                  <Text style={styles.tileIcon}>◈</Text>
+                  <Text style={styles.tileTitle}>Expenses</Text>
+                  <Text style={styles.tileSub}>Know your spending</Text>
+                </View>
+
+                <View style={[styles.previewItem, styles.goalTile]}>
+                  <Text style={styles.tileIcon}>✧</Text>
+                  <Text style={styles.tileTitle}>Goals</Text>
+                  <Text style={styles.tileSub}>Grow every day</Text>
+                </View>
+              </View>
+
+              <View style={styles.quoteBox}>
+                <Text style={styles.quoteMark}>“</Text>
+                <Text style={styles.quoteText}>
+                  Create a life that feels as good as it looks.
+                </Text>
+              </View>
+
+            </View>
+
+            <View style={styles.floatingCard}>
+              <Text style={styles.floatIcon}>✨</Text>
+              <View>
+                <Text style={styles.floatTitle}>
+                  Your space. Your pace.
+                </Text>
+                <Text style={styles.floatSub}>
+                  Everything starts here.
+                </Text>
+              </View>
+            </View>
+
+          </View>
+        </View>
+
+        {/* FEATURES */}
+        <View style={styles.featuresSection}>
+          <Text style={styles.featuresEyebrow}>
+            EVERYTHING IN ONE PLACE
+          </Text>
+
+          <Text style={styles.featuresTitle}>
+            All the little things that make up your life.
+          </Text>
+
+          <Text style={styles.featuresDescription}>
+            Less scattered. More intentional. More in control.
+          </Text>
+
+          <View style={styles.featureGrid}>
+            {[
+              ['☑', 'Task Management', 'Turn plans into action.'],
+              ['📚', 'Study Tracker', 'Make learning a habit.'],
+              ['◈', 'Expense Manager', 'Understand your finances.'],
+              ['✎', 'Notes', 'Keep your thoughts together.'],
+              ['✧', 'Goals', 'Make progress visible.'],
+              ['▦', 'Calendar & Reminders', 'Stay ahead of your day.'],
+            ].map((item, index) => (
+              <View style={styles.featureCard} key={index}>
+                <Text style={styles.featureIcon}>{item[0]}</Text>
+                <Text style={styles.featureTitle}>{item[1]}</Text>
+                <Text style={styles.featureDescription}>
+                  {item[2]}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* FOOTER */}
+        <View style={styles.footer}>
+          <Text style={styles.logo}>✦ LifeSync</Text>
+          <Text style={styles.footerText}>
+            Your Personal Digital Life Dashboard
+          </Text>
+        </View>
+
+      </View>
+    </ScrollView>
+  );
+
+  // LOGIN SCREEN
+  const LoginPage = () => (
+    <ScrollView style={styles.authPage}>
+      <View style={styles.authWrapper}>
+
+        <TouchableOpacity onPress={() => setScreen('welcome')}>
+          <Text style={styles.backLink}>← Back to LifeSync</Text>
+        </TouchableOpacity>
+
+        <View style={styles.authLayout}>
+
+          <View style={styles.authIntro}>
+            <Text style={styles.logo}>✦ LifeSync</Text>
+
+            <Text style={styles.authIntroTitle}>
+              Good to see you again.
+            </Text>
+
+            <Text style={styles.authIntroText}>
+              Your plans, progress and everything
+              that matters are waiting for you.
+            </Text>
+
+            <View style={styles.authDecoration}>
+              <Text style={styles.authDecorationIcon}>✦</Text>
+              <Text style={styles.authDecorationText}>
+                Pick up right where you left off.
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.authCard}>
+            <Text style={styles.formEyebrow}>WELCOME BACK</Text>
+            <Text style={styles.formTitle}>Log in to LifeSync</Text>
+
+            <Text style={styles.formDescription}>
+              Enter your details to access your account.
+            </Text>
+
+            <Text style={styles.inputLabel}>Email address</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="you@example.com"
+              placeholderTextColor="#A79DB1"
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+
+            <Text style={styles.inputLabel}>Password</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter your password"
+              placeholderTextColor="#A79DB1"
+              secureTextEntry
+            />
+
+            <TouchableOpacity style={styles.forgotButton}>
+              <Text style={styles.forgotText}>Forgot password?</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.authButton}>
+              <Text style={styles.authButtonText}>
+                Log in →
+              </Text>
+            </TouchableOpacity>
+
+            <Text style={styles.switchText}>
+              New to LifeSync?
+              <Text
+                style={styles.switchLink}
+                onPress={() => setScreen('register')}
+              >
+                {' '}Create an account
+              </Text>
+            </Text>
+          </View>
+
+        </View>
+      </View>
+    </ScrollView>
+  );
+
+  // REGISTRATION SCREEN
+  const RegisterPage = () => (
+    <ScrollView style={styles.authPage}>
+      <View style={styles.authWrapper}>
+
+        <TouchableOpacity onPress={() => setScreen('welcome')}>
+          <Text style={styles.backLink}>← Back to LifeSync</Text>
+        </TouchableOpacity>
+
+        <View style={styles.authLayout}>
+
+          <View style={styles.authIntro}>
+            <Text style={styles.logo}>✦ LifeSync</Text>
+
+            <Text style={styles.authIntroTitle}>
+              Make your days count.
+            </Text>
+
+            <Text style={styles.authIntroText}>
+              Bring your tasks, studies, finances
+              and goals into one organized space.
+            </Text>
+
+            <View style={styles.authDecoration}>
+              <Text style={styles.authDecorationIcon}>🌱</Text>
+              <Text style={styles.authDecorationText}>
+                A fresh start begins with one small step.
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.authCard}>
+            <Text style={styles.formEyebrow}>GET STARTED</Text>
+            <Text style={styles.formTitle}>Create your account</Text>
+
+            <Text style={styles.formDescription}>
+              Your personal space is just a few steps away.
+            </Text>
+
+            <Text style={styles.inputLabel}>Full name</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter your full name"
+              placeholderTextColor="#A79DB1"
+            />
+
+            <Text style={styles.inputLabel}>Email address</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="you@example.com"
+              placeholderTextColor="#A79DB1"
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+
+            <Text style={styles.inputLabel}>Password</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Create a password"
+              placeholderTextColor="#A79DB1"
+              secureTextEntry
+            />
+
+            <TouchableOpacity style={styles.authButton}>
+              <Text style={styles.authButtonText}>
+                Create account →
+              </Text>
+            </TouchableOpacity>
+
+            <Text style={styles.switchText}>
+              Already have an account?
+              <Text
+                style={styles.switchLink}
+                onPress={() => setScreen('login')}
+              >
+                {' '}Log in
+              </Text>
+            </Text>
+          </View>
+
+        </View>
+      </View>
+    </ScrollView>
+  );
+
+  if (screen === 'login') return <LoginPage />;
+  if (screen === 'register') return <RegisterPage />;
+
+  return <WelcomePage />;
+}
+
+// STYLES
+const styles = StyleSheet.create({
+
+  page: {
+    flex: 1,
+    backgroundColor: '#F8F6FA',
+  },
+
+  container: {
+    maxWidth: 1250,
+    width: '100%',
+    alignSelf: 'center',
+    paddingHorizontal: 35,
+  },
+
+  navbar: {
+    height: 88,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#EAE5EF',
+  },
+
+  logo: {
+    fontSize: 27,
+    fontWeight: 'bold',
+    color: '#7251B5',
+  },
+
+  navLinks: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 28,
+  },
+
+  navLogin: {
+    color: '#42374F',
+    fontWeight: '600',
+    fontSize: 14,
+  },
+
+  navButton: {
+    backgroundColor: '#7251B5',
+    paddingHorizontal: 21,
+    paddingVertical: 13,
+    borderRadius: 9,
+  },
+
+  navButtonText: {
+    color: 'white',
+    fontWeight: 'bold',
+  },
+
+  hero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 40,
+    paddingVertical: 75,
+  },
+
+  heroLeft: {
+    flex: 1,
+  },
+
+  eyebrow: {
+    backgroundColor: '#EDE6F5',
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 30,
+    alignSelf: 'flex-start',
+    marginBottom: 27,
+  },
+
+  eyebrowText: {
+    color: '#7251B5',
+    fontSize: 10,
+    fontWeight: 'bold',
+    letterSpacing: 1,
+  },
+
+  heroTitle: {
+    fontSize: 49,
+    lineHeight: 62,
+    fontWeight: 'bold',
+    color: '#30263D',
+  },
+
+  purpleText: {
+    color: '#805DBD',
+  },
+
+  heroDescription: {
+    fontSize: 15,
+    lineHeight: 27,
+    color: '#7C7288',
+    marginTop: 22,
+    marginBottom: 28,
+    maxWidth: 460,
+  },
+
+  heroButtons: {
+    gap: 19,
+    alignItems: 'flex-start',
+  },
+
+  primaryButton: {
+    backgroundColor: '#7251B5',
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    borderRadius: 10,
+  },
+
+  primaryButtonText: {
+    color: 'white',
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+
+  secondaryButtonText: {
+    color: '#7251B5',
+    fontWeight: '600',
+    fontSize: 13,
+  },
+
+  trustRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    marginTop: 35,
+  },
+
+  trustIcon: {
+    color: '#C28B65',
+    fontSize: 17,
+  },
+
+  trustText: {
+    fontSize: 12,
+    color: '#91869D',
+  },
+
+  visualArea: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    paddingVertical: 15,
+  },
+
+  decorCircle: {
+    position: 'absolute',
+    width: 350,
+    height: 350,
+    borderRadius: 175,
+    backgroundColor: '#EAE1F5',
+  },
+
+  dashboardCard: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: 'white',
+    padding: 23,
+    borderRadius: 22,
+    elevation: 7,
+    borderWidth: 1,
+    borderColor: '#EEE8F3',
+  },
+
+  cardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+
+  cardSmall: {
+    fontSize: 9,
+    color: '#998AA9',
+    letterSpacing: 1,
+    fontWeight: 'bold',
+  },
+
+  cardTitle: {
+    color: '#392B49',
+    fontSize: 23,
+    fontWeight: 'bold',
+    marginTop: 8,
+  },
+
+  profileCircle: {
+    height: 42,
+    width: 42,
+    borderRadius: 21,
+    backgroundColor: '#EDE6F5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  profileLetter: {
+    fontSize: 22,
+    color: '#7251B5',
+  },
+
+  welcomeBanner: {
+    backgroundColor: '#F0EAF8',
+    padding: 18,
+    borderRadius: 14,
+    marginTop: 22,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+
+  bannerHeading: {
+    color: '#49375F',
+    fontSize: 17,
+    fontWeight: 'bold',
+  },
+
+  bannerSub: {
+    color: '#88769B',
+    fontSize: 11,
+    marginTop: 6,
+  },
+
+  bannerEmoji: {
+    fontSize: 34,
+  },
+
+  cardSectionTitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#463650',
+    marginTop: 23,
+    marginBottom: 12,
+  },
+
+  previewGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+
+  previewItem: {
+    width: '48%',
+    flexGrow: 1,
+    padding: 14,
+    borderRadius: 12,
+  },
+
+  taskTile: {
+    backgroundColor: '#F0EAF8',
+  },
+
+  studyTile: {
+    backgroundColor: '#E9F0F8',
+  },
+
+  moneyTile: {
+    backgroundColor: '#F9EEE8',
+  },
+
+  goalTile: {
+    backgroundColor: '#EAF2EC',
+  },
+
+  tileIcon: {
+    fontSize: 20,
+  },
+
+  tileTitle: {
+    color: '#40354C',
+    fontSize: 13,
+    fontWeight: 'bold',
+    marginTop: 9,
+  },
+
+  tileSub: {
+    color: '#8A8192',
+    fontSize: 10,
+    marginTop: 4,
+  },
+
+  quoteBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FAF8FC',
+    padding: 13,
+    borderRadius: 11,
+    marginTop: 18,
+  },
+
+  quoteMark: {
+    fontSize: 27,
+    color: '#9976C5',
+    marginRight: 9,
+  },
+
+  quoteText: {
+    fontSize: 11,
+    color: '#746780',
+    flex: 1,
+    fontStyle: 'italic',
+  },
+
+  floatingCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: 'white',
+    padding: 15,
+    borderRadius: 13,
+    elevation: 7,
+    marginTop: -12,
+    marginLeft: 110,
+  },
+
+  floatIcon: {
+    fontSize: 23,
+  },
+
+  floatTitle: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: '#45354F',
+  },
+
+  floatSub: {
+    fontSize: 10,
+    color: '#93899D',
+    marginTop: 4,
+  },
+
+  featuresSection: {
+    paddingVertical: 55,
+    borderTopWidth: 1,
+    borderColor: '#EAE5EF',
+    alignItems: 'center',
+  },
+
+  featuresEyebrow: {
+    color: '#805DBD',
+    fontSize: 10,
+    fontWeight: 'bold',
+    letterSpacing: 1.5,
+  },
+
+  featuresTitle: {
+    color: '#352A42',
+    fontSize: 27,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    marginTop: 12,
+  },
+
+  featuresDescription: {
+    color: '#8C8197',
+    fontSize: 13,
+    marginTop: 10,
+    marginBottom: 30,
+    textAlign: 'center',
+  },
+
+  featureGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 14,
+  },
+
+  featureCard: {
+    width: 180,
+    backgroundColor: 'white',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#EEE8F3',
+    padding: 19,
+  },
+
+  featureIcon: {
+    fontSize: 24,
+  },
+
+  featureTitle: {
+    fontSize: 13,
+    color: '#493A57',
+    fontWeight: 'bold',
+    marginTop: 13,
+  },
+
+  featureDescription: {
+    fontSize: 11,
+    color: '#93899D',
+    marginTop: 6,
+  },
+
+  footer: {
+    paddingVertical: 25,
+    borderTopWidth: 1,
+    borderColor: '#EAE5EF',
+    alignItems: 'center',
+    gap: 8,
+  },
+
+  footerText: {
+    color: '#9A91A4',
+    fontSize: 11,
+  },
+
+  // AUTHENTICATION SCREENS
+
+  authPage: {
+    flex: 1,
+    backgroundColor: '#F6F3F8',
+  },
+
+  authWrapper: {
+    width: '100%',
+    maxWidth: 1150,
+    alignSelf: 'center',
+    padding: 30,
+  },
+
+  backLink: {
+    color: '#7251B5',
+    fontWeight: 'bold',
+    fontSize: 13,
+    marginBottom: 30,
+  },
+
+  authLayout: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 60,
+    paddingVertical: 30,
+  },
+
+  authIntro: {
+    flex: 1,
+    padding: 25,
+  },
+
+  authIntroTitle: {
+    fontSize: 40,
+    lineHeight: 49,
+    fontWeight: 'bold',
+    color: '#352A42',
+    marginTop: 55,
+  },
+
+  authIntroText: {
+    fontSize: 15,
+    lineHeight: 26,
+    color: '#82778D',
+    marginTop: 18,
+    maxWidth: 400,
+  },
+
+  authDecoration: {
+    marginTop: 45,
+    backgroundColor: '#EDE6F5',
+    padding: 20,
+    borderRadius: 15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+    maxWidth: 360,
+  },
+
+  authDecorationIcon: {
+    fontSize: 26,
+  },
+
+  authDecorationText: {
+    color: '#7251B5',
+    fontSize: 13,
+    fontWeight: '600',
+    flex: 1,
+  },
+
+  authCard: {
+    flex: 1,
+    maxWidth: 450,
+    backgroundColor: 'white',
+    padding: 35,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#EBE5F0',
+    elevation: 5,
+  },
+
+  formEyebrow: {
+    fontSize: 10,
+    color: '#8060B8',
+    fontWeight: 'bold',
+    letterSpacing: 1.5,
+    marginTop: 12,
+  },
+
+  formTitle: {
+    fontSize: 27,
+    color: '#352A42',
+    fontWeight: 'bold',
+    marginTop: 12,
+  },
+
+  formDescription: {
+    fontSize: 13,
+    color: '#92889D',
+    marginTop: 9,
+    marginBottom: 24,
+    lineHeight: 21,
+  },
+
+  inputLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#51465F',
+    marginBottom: 8,
+    marginTop: 17,
+  },
+
+  input: {
+    borderWidth: 1,
+    borderColor: '#E5DDEB',
+    borderRadius: 9,
+    padding: 15,
+    fontSize: 14,
+    backgroundColor: '#FCFAFD',
+    color: '#40354B',
+  },
+
+  forgotButton: {
+    alignSelf: 'flex-end',
+    marginTop: 12,
+  },
+
+  forgotText: {
+    fontSize: 12,
+    color: '#7655B5',
+    fontWeight: '600',
+  },
+
+  authButton: {
+    backgroundColor: '#7251B5',
+    padding: 16,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginTop: 28,
+  },
+
+  authButtonText: {
+    color: 'white',
+    fontSize: 15,
+    fontWeight: 'bold',
+  },
+
+  switchText: {
+    color: '#92889D',
+    textAlign: 'center',
+    fontSize: 12,
+    marginTop: 25,
+  },
+
+  switchLink: {
+    color: '#7251B5',
+    fontWeight: 'bold',
+  },
+
+});
