@@ -77,7 +77,7 @@ DATABASES = {
         'ENGINE': 'django.db.backends.mysql',
         'NAME': 'lifesync_db',
         'USER': 'root',
-        'PASSWORD': 'YOUR_MYSQL_PASSWORD',
+        'PASSWORD': 'root',
         'HOST': 'localhost',
         'PORT': '3306',
     }
