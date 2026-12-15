@@ -10,15 +10,153 @@ import {
   ScrollView,
 } from 'react-native';
 
+import DashboardScreen from './src/screens/DashboardScreen';
+
 export default function App() {
   const [screen, setScreen] = useState('welcome');
 
+  const [fullName, setFullName] = useState('');
+  const [registerEmail, setRegisterEmail] = useState('');
+  const [registerPassword, setRegisterPassword] = useState('');
+  const [message, setMessage] = useState('');
+
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginMessage, setLoginMessage] = useState('');
+
+  const [loading, setLoading] = useState(false);
+  const [accessToken, setAccessToken] = useState('');
+  const [userName, setUserName] = useState('');
+
+  // =====================================
+  // REGISTRATION FUNCTION
+  // =====================================
+
+  const handleRegister = async () => {
+    if (!fullName.trim() || !registerEmail.trim() || !registerPassword) {
+      setMessage('Please fill in all fields.');
+      return;
+    }
+
+    if (registerPassword.length < 8) {
+      setMessage('Password must contain at least 8 characters.');
+      return;
+    }
+
+    setLoading(true);
+    setMessage('');
+
+    try {
+      const response = await fetch(
+        'http://127.0.0.1:8000/api/users/register/',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            username: registerEmail.trim().toLowerCase().split('@')[0],
+            email: registerEmail.trim().toLowerCase(),
+            password: registerPassword,
+            display_name: fullName.trim(),
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setMessage('Account created successfully! You can now log in.');
+
+        setFullName('');
+        setRegisterEmail('');
+        setRegisterPassword('');
+      } else {
+        const errors = Object.values(data).flat().join(' ');
+        setMessage(errors || 'Registration failed.');
+      }
+    } catch (error) {
+      setMessage('Cannot connect to the server. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // =====================================
+  // LOGIN FUNCTION
+  // =====================================
+
+  const handleLogin = async () => {
+    if (!loginEmail.trim() || !loginPassword) {
+      setLoginMessage('Please enter your email and password.');
+      return;
+    }
+
+    setLoading(true);
+    setLoginMessage('');
+
+    try {
+      const username = loginEmail.trim().toLowerCase().split('@')[0];
+
+      const response = await fetch(
+        'http://127.0.0.1:8000/api/token/',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            username: username,
+            password: loginPassword,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (response.ok) {
+        const profileResponse = await fetch(
+          'http://127.0.0.1:8000/api/users/me/',
+          {
+            headers: {
+              Authorization: `Bearer ${data.access}`,
+            },
+          }
+        );
+
+        if (profileResponse.ok) {
+          const profileData = await profileResponse.json();
+
+          setAccessToken(data.access);
+          setUserName(
+            profileData.display_name || profileData.username
+          );
+
+          setScreen('dashboard');
+        } else {
+          setAccessToken('');
+          setLoginMessage('Could not load your profile.');
+        }
+      } else {
+        setLoginMessage('Invalid email or password.');
+      }
+    } catch (error) {
+      setLoginMessage('Cannot connect to the server. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // =====================================
   // WELCOME SCREEN
+  // =====================================
+
   const WelcomePage = () => (
     <ScrollView style={styles.page}>
       <View style={styles.container}>
 
         {/* NAVIGATION */}
+
         <View style={styles.navbar}>
           <Text style={styles.logo}>✦ LifeSync</Text>
 
@@ -39,8 +177,8 @@ export default function App() {
         </View>
 
         {/* HERO */}
-        <View style={styles.hero}>
 
+        <View style={styles.hero}>
           <View style={styles.heroLeft}>
             <View style={styles.eyebrow}>
               <Text style={styles.eyebrowText}>
@@ -83,6 +221,7 @@ export default function App() {
 
             <View style={styles.trustRow}>
               <Text style={styles.trustIcon}>✦</Text>
+
               <Text style={styles.trustText}>
                 Plan better. Focus deeper. Live smarter.
               </Text>
@@ -90,17 +229,17 @@ export default function App() {
           </View>
 
           {/* PRODUCT VISUAL */}
-          <View style={styles.visualArea}>
 
+          <View style={styles.visualArea}>
             <View style={styles.decorCircle} />
 
             <View style={styles.dashboardCard}>
-
               <View style={styles.cardTop}>
                 <View>
                   <Text style={styles.cardSmall}>
                     A GLIMPSE INTO YOUR SPACE
                   </Text>
+
                   <Text style={styles.cardTitle}>
                     Your day, in sync.
                   </Text>
@@ -112,14 +251,16 @@ export default function App() {
               </View>
 
               <View style={styles.welcomeBanner}>
-                <View style={styles.bannerText}>
+                <View>
                   <Text style={styles.bannerHeading}>
                     Make today count.
                   </Text>
+
                   <Text style={styles.bannerSub}>
                     A little progress adds up.
                   </Text>
                 </View>
+
                 <Text style={styles.bannerEmoji}>🌷</Text>
               </View>
 
@@ -155,29 +296,31 @@ export default function App() {
 
               <View style={styles.quoteBox}>
                 <Text style={styles.quoteMark}>“</Text>
+
                 <Text style={styles.quoteText}>
                   Create a life that feels as good as it looks.
                 </Text>
               </View>
-
             </View>
 
             <View style={styles.floatingCard}>
               <Text style={styles.floatIcon}>✨</Text>
+
               <View>
                 <Text style={styles.floatTitle}>
                   Your space. Your pace.
                 </Text>
+
                 <Text style={styles.floatSub}>
                   Everything starts here.
                 </Text>
               </View>
             </View>
-
           </View>
         </View>
 
         {/* FEATURES */}
+
         <View style={styles.featuresSection}>
           <Text style={styles.featuresEyebrow}>
             EVERYTHING IN ONE PLACE
@@ -202,7 +345,9 @@ export default function App() {
             ].map((item, index) => (
               <View style={styles.featureCard} key={index}>
                 <Text style={styles.featureIcon}>{item[0]}</Text>
+
                 <Text style={styles.featureTitle}>{item[1]}</Text>
+
                 <Text style={styles.featureDescription}>
                   {item[2]}
                 </Text>
@@ -212,8 +357,10 @@ export default function App() {
         </View>
 
         {/* FOOTER */}
+
         <View style={styles.footer}>
           <Text style={styles.logo}>✦ LifeSync</Text>
+
           <Text style={styles.footerText}>
             Your Personal Digital Life Dashboard
           </Text>
@@ -223,7 +370,10 @@ export default function App() {
     </ScrollView>
   );
 
+  // =====================================
   // LOGIN SCREEN
+  // =====================================
+
   const LoginPage = () => (
     <ScrollView style={styles.authPage}>
       <View style={styles.authWrapper}>
@@ -233,7 +383,6 @@ export default function App() {
         </TouchableOpacity>
 
         <View style={styles.authLayout}>
-
           <View style={styles.authIntro}>
             <Text style={styles.logo}>✦ LifeSync</Text>
 
@@ -248,6 +397,7 @@ export default function App() {
 
             <View style={styles.authDecoration}>
               <Text style={styles.authDecorationIcon}>✦</Text>
+
               <Text style={styles.authDecorationText}>
                 Pick up right where you left off.
               </Text>
@@ -256,41 +406,63 @@ export default function App() {
 
           <View style={styles.authCard}>
             <Text style={styles.formEyebrow}>WELCOME BACK</Text>
-            <Text style={styles.formTitle}>Log in to LifeSync</Text>
+
+            <Text style={styles.formTitle}>
+              Log in to LifeSync
+            </Text>
 
             <Text style={styles.formDescription}>
               Enter your details to access your account.
             </Text>
 
             <Text style={styles.inputLabel}>Email address</Text>
+
             <TextInput
               style={styles.input}
               placeholder="you@example.com"
               placeholderTextColor="#A79DB1"
               keyboardType="email-address"
               autoCapitalize="none"
+              value={loginEmail}
+              onChangeText={setLoginEmail}
             />
 
             <Text style={styles.inputLabel}>Password</Text>
+
             <TextInput
               style={styles.input}
               placeholder="Enter your password"
               placeholderTextColor="#A79DB1"
               secureTextEntry
+              value={loginPassword}
+              onChangeText={setLoginPassword}
             />
 
             <TouchableOpacity style={styles.forgotButton}>
-              <Text style={styles.forgotText}>Forgot password?</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.authButton}>
-              <Text style={styles.authButtonText}>
-                Log in →
+              <Text style={styles.forgotText}>
+                Forgot password?
               </Text>
             </TouchableOpacity>
 
+            <TouchableOpacity
+              style={[styles.authButton, loading && { opacity: 0.7 }]}
+              onPress={handleLogin}
+              disabled={loading}
+            >
+              <Text style={styles.authButtonText}>
+                {loading ? 'Logging in...' : 'Log in →'}
+              </Text>
+            </TouchableOpacity>
+
+            {loginMessage !== '' && (
+              <Text style={styles.registerMessage}>
+                {loginMessage}
+              </Text>
+            )}
+
             <Text style={styles.switchText}>
               New to LifeSync?
+
               <Text
                 style={styles.switchLink}
                 onPress={() => setScreen('register')}
@@ -299,13 +471,15 @@ export default function App() {
               </Text>
             </Text>
           </View>
-
         </View>
       </View>
     </ScrollView>
   );
 
+  // =====================================
   // REGISTRATION SCREEN
+  // =====================================
+
   const RegisterPage = () => (
     <ScrollView style={styles.authPage}>
       <View style={styles.authWrapper}>
@@ -315,7 +489,6 @@ export default function App() {
         </TouchableOpacity>
 
         <View style={styles.authLayout}>
-
           <View style={styles.authIntro}>
             <Text style={styles.logo}>✦ LifeSync</Text>
 
@@ -330,6 +503,7 @@ export default function App() {
 
             <View style={styles.authDecoration}>
               <Text style={styles.authDecorationIcon}>🌱</Text>
+
               <Text style={styles.authDecorationText}>
                 A fresh start begins with one small step.
               </Text>
@@ -338,44 +512,67 @@ export default function App() {
 
           <View style={styles.authCard}>
             <Text style={styles.formEyebrow}>GET STARTED</Text>
-            <Text style={styles.formTitle}>Create your account</Text>
+
+            <Text style={styles.formTitle}>
+              Create your account
+            </Text>
 
             <Text style={styles.formDescription}>
               Your personal space is just a few steps away.
             </Text>
 
             <Text style={styles.inputLabel}>Full name</Text>
+
             <TextInput
               style={styles.input}
               placeholder="Enter your full name"
               placeholderTextColor="#A79DB1"
+              value={fullName}
+              onChangeText={setFullName}
             />
 
             <Text style={styles.inputLabel}>Email address</Text>
+
             <TextInput
               style={styles.input}
               placeholder="you@example.com"
               placeholderTextColor="#A79DB1"
               keyboardType="email-address"
               autoCapitalize="none"
+              value={registerEmail}
+              onChangeText={setRegisterEmail}
             />
 
             <Text style={styles.inputLabel}>Password</Text>
+
             <TextInput
               style={styles.input}
               placeholder="Create a password"
               placeholderTextColor="#A79DB1"
               secureTextEntry
+              value={registerPassword}
+              onChangeText={setRegisterPassword}
             />
 
-            <TouchableOpacity style={styles.authButton}>
+            <TouchableOpacity
+              style={[styles.authButton, loading && { opacity: 0.7 }]}
+              onPress={handleRegister}
+              disabled={loading}
+            >
               <Text style={styles.authButtonText}>
-                Create account →
+                {loading ? 'Creating account...' : 'Create account →'}
               </Text>
             </TouchableOpacity>
 
+            {message !== '' && (
+              <Text style={styles.registerMessage}>
+                {message}
+              </Text>
+            )}
+
             <Text style={styles.switchText}>
               Already have an account?
+
               <Text
                 style={styles.switchLink}
                 onPress={() => setScreen('login')}
@@ -384,19 +581,46 @@ export default function App() {
               </Text>
             </Text>
           </View>
-
         </View>
       </View>
     </ScrollView>
   );
 
-  if (screen === 'login') return <LoginPage />;
-  if (screen === 'register') return <RegisterPage />;
+  // =====================================
+  // SCREEN NAVIGATION
+  // =====================================
 
-  return <WelcomePage />;
+  if (screen === 'login') {
+    return LoginPage();
+  }
+
+  if (screen === 'register') {
+    return RegisterPage();
+  }
+
+  if (screen === 'dashboard') {
+    return (
+      <DashboardScreen
+        userName={userName}
+        onLogout={() => {
+          setAccessToken('');
+          setUserName('');
+          setLoginEmail('');
+          setLoginPassword('');
+          setLoginMessage('');
+          setScreen('welcome');
+        }}
+      />
+    );
+  }
+
+  return WelcomePage();
 }
 
+// =====================================
 // STYLES
+// =====================================
+
 const styles = StyleSheet.create({
 
   page: {
@@ -964,6 +1188,13 @@ const styles = StyleSheet.create({
   switchLink: {
     color: '#7251B5',
     fontWeight: 'bold',
+  },
+
+  registerMessage: {
+    marginTop: 15,
+    color: '#7251B5',
+    fontSize: 13,
+    textAlign: 'center',
   },
 
 });
