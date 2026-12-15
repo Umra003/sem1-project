@@ -1,9 +1,28 @@
-from django.urls import path
-from . import views
+
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
+from .views import register_user
+
+from .views import (
+    TaskViewSet,
+    GoalViewSet,
+    ExpenseViewSet,
+    StudySessionViewSet,
+    NoteViewSet,
+    EventViewSet,
+    user_profile,
+)
+
+router = DefaultRouter()
+router.register('tasks', TaskViewSet, basename='task')
+router.register('goals', GoalViewSet, basename='goal')
+router.register('expenses', ExpenseViewSet, basename='expense')
+router.register('study-sessions', StudySessionViewSet, basename='study-session')
+router.register('notes', NoteViewSet, basename='note')
+router.register('events', EventViewSet, basename='event')
 
 urlpatterns = [
-    path('register/', views.register_user, name='register'),
-    path('me/', views.user_profile, name='user_profile'),
+    path('me/', user_profile),
+    path('', include(router.urls)),
+    path('register/', register_user),
 ]
-
-# "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzk3MDAwOTc5LCJpYXQiOjE3OTcwMDA2NzksImp0aSI6IjViMTlmYTc4ODMxMjQyNmY5MDE0Mjg4Nzk1MjVmMDVjIiwidXNlcl9pZCI6IjEifQ.tDu6p3j6pZs6MCmyW_Df6feUwmV2bjbVv5K04ITaoTI"
