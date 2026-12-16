@@ -1,0 +1,8 @@
+# Private notification credentials
+vapid_private.pem
+.env
+
+# Python
+venv/
+__pycache__/
+*.py[cod]

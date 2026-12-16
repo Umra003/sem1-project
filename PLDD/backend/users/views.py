@@ -1,33 +1,47 @@
 
-from rest_framework import viewsets
-from rest_framework.permissions import IsAuthenticated
+from rest_framework import viewsets, status
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
-from rest_framework.permissions import AllowAny
-from .serializers import RegisterSerializer
 
-@api_view(['POST'])
-@permission_classes([AllowAny])
-def register_user(request):
-    serializer = RegisterSerializer(data=request.data)
-    if serializer.is_valid():
-        user = serializer.save()
-        return Response({
-            'message': 'Account created successfully.',
-            'username': user.username
-        }, status=201)
-    return Response(serializer.errors, status=400)
+from .models import (
+    Task,
+    Goal,
+    Expense,
+    StudySession,
+    Note,
+    Event,
+    Reminder,
+    PushSubscription,
+)
 
-
-from .models import Task, Goal, Expense, StudySession, Note, Event
 from .serializers import (
+    RegisterSerializer,
     TaskSerializer,
     GoalSerializer,
     ExpenseSerializer,
     StudySessionSerializer,
     NoteSerializer,
     EventSerializer,
+    ReminderSerializer,
+    PushSubscriptionSerializer,
 )
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def register_user(request):
+    serializer = RegisterSerializer(data=request.data)
+
+    if serializer.is_valid():
+        user = serializer.save()
+
+        return Response({
+            'message': 'Account created successfully.',
+            'username': user.username
+        }, status=201)
+
+    return Response(serializer.errors, status=400)
 
 
 class UserOwnedViewSet(viewsets.ModelViewSet):
@@ -68,6 +82,39 @@ class NoteViewSet(UserOwnedViewSet):
 class EventViewSet(UserOwnedViewSet):
     queryset = Event.objects.all()
     serializer_class = EventSerializer
+
+
+class ReminderViewSet(UserOwnedViewSet):
+    queryset = Reminder.objects.all()
+    serializer_class = ReminderSerializer
+
+
+class PushSubscriptionViewSet(UserOwnedViewSet):
+    queryset = PushSubscription.objects.all()
+    serializer_class = PushSubscriptionSerializer
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        endpoint = serializer.validated_data['endpoint']
+        subscription_info = serializer.validated_data['subscription_info']
+
+        subscription, created = PushSubscription.objects.update_or_create(
+            endpoint=endpoint,
+            defaults={
+                'user': request.user,
+                'subscription_info': subscription_info,
+            }
+        )
+
+        response_serializer = self.get_serializer(subscription)
+
+        return Response(
+            response_serializer.data,
+            status=status.HTTP_201_CREATED if created
+            else status.HTTP_200_OK
+        )
 
 
 @api_view(['GET'])

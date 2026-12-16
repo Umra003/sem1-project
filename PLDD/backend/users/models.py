@@ -105,3 +105,50 @@ class Event(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class Reminder(models.Model):
+    PRIORITY_CHOICES = [
+        ('Low', 'Low'),
+        ('Medium', 'Medium'),
+        ('High', 'High'),
+    ]
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    reminder_date = models.DateField()
+    reminder_time = models.TimeField()
+    priority = models.CharField(
+        max_length=10,
+        choices=PRIORITY_CHOICES,
+        default='Medium'
+    )
+    is_completed = models.BooleanField(default=False)
+
+    # Overall notification status (kept for compatibility)
+    notification_sent = models.BooleanField(default=False)
+
+    # Individual delivery tracking
+    push_notification_sent = models.BooleanField(default=False)
+    email_notification_sent = models.BooleanField(default=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.title
+
+
+class PushSubscription(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='push_subscriptions'
+    )
+    endpoint = models.CharField(max_length=500, unique=True)
+    subscription_info = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f'Push subscription for {self.user.username}'

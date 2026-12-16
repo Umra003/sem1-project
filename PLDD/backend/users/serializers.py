@@ -2,7 +2,16 @@
 from django.contrib.auth.models import User
 from rest_framework import serializers
 
-from .models import Task, Goal, Expense, StudySession, Note, Event
+from .models import (
+    Task,
+    Goal,
+    Expense,
+    StudySession,
+    Note,
+    Event,
+    Reminder,
+    PushSubscription,
+)
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -86,3 +95,66 @@ class EventSerializer(serializers.ModelSerializer):
         model = Event
         fields = '__all__'
         read_only_fields = ['user', 'created_at']
+
+
+class ReminderSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Reminder
+        fields = '__all__'
+        read_only_fields = [
+            'user',
+            'created_at',
+            'notification_sent',
+        ]
+
+
+class PushSubscriptionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PushSubscription
+        fields = [
+            'id',
+            'endpoint',
+            'subscription_info',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = [
+            'id',
+            'created_at',
+            'updated_at',
+        ]
+
+    def validate_subscription_info(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError(
+                'Subscription information must be a valid object.'
+            )
+
+        if not value.get('endpoint'):
+            raise serializers.ValidationError(
+                'Subscription endpoint is required.'
+            )
+
+        if not value.get('keys', {}).get('p256dh'):
+            raise serializers.ValidationError(
+                'Subscription public key is missing.'
+            )
+
+        if not value.get('keys', {}).get('auth'):
+            raise serializers.ValidationError(
+                'Subscription authentication key is missing.'
+            )
+
+        return value
+
+    def validate(self, attrs):
+        endpoint = attrs.get('endpoint')
+        subscription_info = attrs.get('subscription_info')
+
+        if endpoint and subscription_info:
+            if endpoint != subscription_info.get('endpoint'):
+                raise serializers.ValidationError(
+                    'Subscription endpoint does not match.'
+                )
+
+        return attrs
