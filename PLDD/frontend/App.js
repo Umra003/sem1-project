@@ -1,5 +1,5 @@
-
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {
   View,
@@ -11,6 +11,17 @@ import {
 } from 'react-native';
 
 import DashboardScreen from './src/screens/DashboardScreen';
+import TasksScreen from './src/screens/TasksScreen';
+import GoalsScreen from './src/screens/GoalsScreen';
+import ExpensesScreen from './src/screens/ExpensesScreen';
+import StudyTrackerScreen from './src/screens/StudyTrackerScreen';
+import NotesScreen from './src/screens/NotesScreen';
+import CalendarScreen from './src/screens/CalendarScreen';
+import RemindersScreen from './src/screens/RemindersScreen';
+
+import { enablePushNotifications } from './src/utils/pushNotifications';
+
+const API_URL = 'http://127.0.0.1:8000';
 
 export default function App() {
   const [screen, setScreen] = useState('welcome');
@@ -18,15 +29,109 @@ export default function App() {
   const [fullName, setFullName] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
+  const [showRegisterPassword, setShowRegisterPassword] = useState(false);
   const [message, setMessage] = useState('');
 
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginMessage, setLoginMessage] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [accessToken, setAccessToken] = useState('');
   const [userName, setUserName] = useState('');
+  const [isRestoring, setIsRestoring] = useState(true);
+
+  const [pushLoading, setPushLoading] = useState(false);
+  const [pushMessage, setPushMessage] = useState('');
+  const [pushEnabled, setPushEnabled] = useState(false);
+
+  // =====================================
+  // RESTORE LOGIN SESSION AFTER REFRESH
+  // =====================================
+
+  useEffect(() => {
+    const restoreSession = async () => {
+      try {
+        let savedAccess = await AsyncStorage.getItem('lifesync_access');
+        const savedRefresh = await AsyncStorage.getItem('lifesync_refresh');
+
+        if (!savedAccess && !savedRefresh) {
+          return;
+        }
+
+        let profileResponse = null;
+
+        if (savedAccess) {
+          profileResponse = await fetch(`${API_URL}/api/users/me/`, {
+            headers: {
+              Authorization: `Bearer ${savedAccess}`,
+            },
+          });
+        }
+
+        if ((!profileResponse || !profileResponse.ok) && savedRefresh) {
+          const refreshResponse = await fetch(
+            `${API_URL}/api/token/refresh/`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                refresh: savedRefresh,
+              }),
+            }
+          );
+
+          if (refreshResponse.ok) {
+            const refreshData = await refreshResponse.json();
+
+            savedAccess = refreshData.access;
+
+            await AsyncStorage.setItem('lifesync_access', savedAccess);
+
+            if (refreshData.refresh) {
+              await AsyncStorage.setItem(
+                'lifesync_refresh',
+                refreshData.refresh
+              );
+            }
+
+            profileResponse = await fetch(`${API_URL}/api/users/me/`, {
+              headers: {
+                Authorization: `Bearer ${savedAccess}`,
+              },
+            });
+          }
+        }
+
+        if (profileResponse && profileResponse.ok && savedAccess) {
+          const profileData = await profileResponse.json();
+
+          setAccessToken(savedAccess);
+          setUserName(
+            profileData.display_name || profileData.username
+          );
+          setScreen('dashboard');
+        } else {
+          await AsyncStorage.multiRemove([
+            'lifesync_access',
+            'lifesync_refresh',
+          ]);
+
+          setAccessToken('');
+          setUserName('');
+        }
+      } catch (error) {
+        console.log('Session restoration error:', error);
+      } finally {
+        setIsRestoring(false);
+      }
+    };
+
+    restoreSession();
+  }, []);
 
   // =====================================
   // REGISTRATION FUNCTION
@@ -47,21 +152,18 @@ export default function App() {
     setMessage('');
 
     try {
-      const response = await fetch(
-        'http://127.0.0.1:8000/api/users/register/',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            username: registerEmail.trim().toLowerCase().split('@')[0],
-            email: registerEmail.trim().toLowerCase(),
-            password: registerPassword,
-            display_name: fullName.trim(),
-          }),
-        }
-      );
+      const response = await fetch(`${API_URL}/api/users/register/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          username: registerEmail.trim().toLowerCase().split('@')[0],
+          email: registerEmail.trim().toLowerCase(),
+          password: registerPassword,
+          display_name: fullName.trim(),
+        }),
+      });
 
       const data = await response.json();
 
@@ -71,6 +173,7 @@ export default function App() {
         setFullName('');
         setRegisterEmail('');
         setRegisterPassword('');
+        setShowRegisterPassword(false);
       } else {
         const errors = Object.values(data).flat().join(' ');
         setMessage(errors || 'Registration failed.');
@@ -98,25 +201,22 @@ export default function App() {
     try {
       const username = loginEmail.trim().toLowerCase().split('@')[0];
 
-      const response = await fetch(
-        'http://127.0.0.1:8000/api/token/',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            username: username,
-            password: loginPassword,
-          }),
-        }
-      );
+      const response = await fetch(`${API_URL}/api/token/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          username: username,
+          password: loginPassword,
+        }),
+      });
 
       const data = await response.json();
 
       if (response.ok) {
         const profileResponse = await fetch(
-          'http://127.0.0.1:8000/api/users/me/',
+          `${API_URL}/api/users/me/`,
           {
             headers: {
               Authorization: `Bearer ${data.access}`,
@@ -127,11 +227,25 @@ export default function App() {
         if (profileResponse.ok) {
           const profileData = await profileResponse.json();
 
+          await AsyncStorage.setItem('lifesync_access', data.access);
+
+          if (data.refresh) {
+            await AsyncStorage.setItem(
+              'lifesync_refresh',
+              data.refresh
+            );
+          }
+
           setAccessToken(data.access);
+
           setUserName(
             profileData.display_name || profileData.username
           );
 
+          setLoginPassword('');
+          setShowLoginPassword(false);
+          setPushMessage('');
+          setPushEnabled(false);
           setScreen('dashboard');
         } else {
           setAccessToken('');
@@ -141,11 +255,81 @@ export default function App() {
         setLoginMessage('Invalid email or password.');
       }
     } catch (error) {
+      console.log('Login error:', error);
       setLoginMessage('Cannot connect to the server. Please try again.');
     } finally {
       setLoading(false);
     }
   };
+
+  // =====================================
+  // ENABLE BROWSER NOTIFICATIONS
+  // =====================================
+
+  const handleEnableNotifications = async () => {
+    if (!accessToken) {
+      setPushMessage('Please log in again to enable notifications.');
+      return;
+    }
+
+    setPushLoading(true);
+    setPushMessage('');
+
+    try {
+      const result = await enablePushNotifications(accessToken);
+
+      setPushMessage(result.message);
+
+      if (result.success) {
+        setPushEnabled(true);
+      }
+    } catch (error) {
+      console.log('Notification setup error:', error);
+      setPushMessage('Could not enable browser notifications.');
+    } finally {
+      setPushLoading(false);
+    }
+  };
+
+  // =====================================
+  // LOGOUT FUNCTION
+  // =====================================
+
+  const handleLogout = async () => {
+    try {
+      await AsyncStorage.multiRemove([
+        'lifesync_access',
+        'lifesync_refresh',
+      ]);
+    } catch (error) {
+      console.log('Logout storage error:', error);
+    }
+
+    setAccessToken('');
+    setUserName('');
+    setLoginEmail('');
+    setLoginPassword('');
+    setShowLoginPassword(false);
+    setLoginMessage('');
+    setPushMessage('');
+    setPushEnabled(false);
+    setScreen('welcome');
+  };
+
+  // =====================================
+  // RESTORING SCREEN
+  // =====================================
+
+  if (isRestoring) {
+    return (
+      <View style={styles.loadingScreen}>
+        <Text style={styles.loadingLogo}>✦ LifeSync</Text>
+        <Text style={styles.loadingText}>
+          Restoring your workspace...
+        </Text>
+      </View>
+    );
+  }
 
   // =====================================
   // WELCOME SCREEN
@@ -154,9 +338,6 @@ export default function App() {
   const WelcomePage = () => (
     <ScrollView style={styles.page}>
       <View style={styles.container}>
-
-        {/* NAVIGATION */}
-
         <View style={styles.navbar}>
           <Text style={styles.logo}>✦ LifeSync</Text>
 
@@ -169,14 +350,10 @@ export default function App() {
               style={styles.navButton}
               onPress={() => setScreen('register')}
             >
-              <Text style={styles.navButtonText}>
-                Get Started ↗
-              </Text>
+              <Text style={styles.navButtonText}>Get Started ↗</Text>
             </TouchableOpacity>
           </View>
         </View>
-
-        {/* HERO */}
 
         <View style={styles.hero}>
           <View style={styles.heroLeft}>
@@ -210,9 +387,7 @@ export default function App() {
                 </Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                onPress={() => setScreen('login')}
-              >
+              <TouchableOpacity onPress={() => setScreen('login')}>
                 <Text style={styles.secondaryButtonText}>
                   I already have an account
                 </Text>
@@ -221,14 +396,11 @@ export default function App() {
 
             <View style={styles.trustRow}>
               <Text style={styles.trustIcon}>✦</Text>
-
               <Text style={styles.trustText}>
                 Plan better. Focus deeper. Live smarter.
               </Text>
             </View>
           </View>
-
-          {/* PRODUCT VISUAL */}
 
           <View style={styles.visualArea}>
             <View style={styles.decorCircle} />
@@ -239,7 +411,6 @@ export default function App() {
                   <Text style={styles.cardSmall}>
                     A GLIMPSE INTO YOUR SPACE
                   </Text>
-
                   <Text style={styles.cardTitle}>
                     Your day, in sync.
                   </Text>
@@ -255,12 +426,10 @@ export default function App() {
                   <Text style={styles.bannerHeading}>
                     Make today count.
                   </Text>
-
                   <Text style={styles.bannerSub}>
                     A little progress adds up.
                   </Text>
                 </View>
-
                 <Text style={styles.bannerEmoji}>🌷</Text>
               </View>
 
@@ -296,7 +465,6 @@ export default function App() {
 
               <View style={styles.quoteBox}>
                 <Text style={styles.quoteMark}>“</Text>
-
                 <Text style={styles.quoteText}>
                   Create a life that feels as good as it looks.
                 </Text>
@@ -305,12 +473,10 @@ export default function App() {
 
             <View style={styles.floatingCard}>
               <Text style={styles.floatIcon}>✨</Text>
-
               <View>
                 <Text style={styles.floatTitle}>
                   Your space. Your pace.
                 </Text>
-
                 <Text style={styles.floatSub}>
                   Everything starts here.
                 </Text>
@@ -318,8 +484,6 @@ export default function App() {
             </View>
           </View>
         </View>
-
-        {/* FEATURES */}
 
         <View style={styles.featuresSection}>
           <Text style={styles.featuresEyebrow}>
@@ -345,9 +509,7 @@ export default function App() {
             ].map((item, index) => (
               <View style={styles.featureCard} key={index}>
                 <Text style={styles.featureIcon}>{item[0]}</Text>
-
                 <Text style={styles.featureTitle}>{item[1]}</Text>
-
                 <Text style={styles.featureDescription}>
                   {item[2]}
                 </Text>
@@ -356,16 +518,12 @@ export default function App() {
           </View>
         </View>
 
-        {/* FOOTER */}
-
         <View style={styles.footer}>
           <Text style={styles.logo}>✦ LifeSync</Text>
-
           <Text style={styles.footerText}>
             Your Personal Digital Life Dashboard
           </Text>
         </View>
-
       </View>
     </ScrollView>
   );
@@ -375,9 +533,11 @@ export default function App() {
   // =====================================
 
   const LoginPage = () => (
-    <ScrollView style={styles.authPage}>
+    <ScrollView
+      style={styles.authPage}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={styles.authWrapper}>
-
         <TouchableOpacity onPress={() => setScreen('welcome')}>
           <Text style={styles.backLink}>← Back to LifeSync</Text>
         </TouchableOpacity>
@@ -397,7 +557,6 @@ export default function App() {
 
             <View style={styles.authDecoration}>
               <Text style={styles.authDecorationIcon}>✦</Text>
-
               <Text style={styles.authDecorationText}>
                 Pick up right where you left off.
               </Text>
@@ -423,20 +582,37 @@ export default function App() {
               placeholderTextColor="#A79DB1"
               keyboardType="email-address"
               autoCapitalize="none"
+              autoCorrect={false}
               value={loginEmail}
               onChangeText={setLoginEmail}
             />
 
             <Text style={styles.inputLabel}>Password</Text>
 
-            <TextInput
-              style={styles.input}
-              placeholder="Enter your password"
-              placeholderTextColor="#A79DB1"
-              secureTextEntry
-              value={loginPassword}
-              onChangeText={setLoginPassword}
-            />
+            <View style={styles.passwordInputWrapper}>
+              <TextInput
+                style={styles.passwordInput}
+                placeholder="Enter your password"
+                placeholderTextColor="#A79DB1"
+                secureTextEntry={!showLoginPassword}
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={loginPassword}
+                onChangeText={setLoginPassword}
+              />
+
+              <TouchableOpacity
+                style={styles.eyeButton}
+                onPress={() =>
+                  setShowLoginPassword(!showLoginPassword)
+                }
+                activeOpacity={0.7}
+              >
+                <Text style={styles.eyeIcon}>
+                  {showLoginPassword ? '🙈' : '👁'}
+                </Text>
+              </TouchableOpacity>
+            </View>
 
             <TouchableOpacity style={styles.forgotButton}>
               <Text style={styles.forgotText}>
@@ -462,7 +638,6 @@ export default function App() {
 
             <Text style={styles.switchText}>
               New to LifeSync?
-
               <Text
                 style={styles.switchLink}
                 onPress={() => setScreen('register')}
@@ -481,9 +656,11 @@ export default function App() {
   // =====================================
 
   const RegisterPage = () => (
-    <ScrollView style={styles.authPage}>
+    <ScrollView
+      style={styles.authPage}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={styles.authWrapper}>
-
         <TouchableOpacity onPress={() => setScreen('welcome')}>
           <Text style={styles.backLink}>← Back to LifeSync</Text>
         </TouchableOpacity>
@@ -503,7 +680,6 @@ export default function App() {
 
             <View style={styles.authDecoration}>
               <Text style={styles.authDecorationIcon}>🌱</Text>
-
               <Text style={styles.authDecorationText}>
                 A fresh start begins with one small step.
               </Text>
@@ -539,20 +715,37 @@ export default function App() {
               placeholderTextColor="#A79DB1"
               keyboardType="email-address"
               autoCapitalize="none"
+              autoCorrect={false}
               value={registerEmail}
               onChangeText={setRegisterEmail}
             />
 
             <Text style={styles.inputLabel}>Password</Text>
 
-            <TextInput
-              style={styles.input}
-              placeholder="Create a password"
-              placeholderTextColor="#A79DB1"
-              secureTextEntry
-              value={registerPassword}
-              onChangeText={setRegisterPassword}
-            />
+            <View style={styles.passwordInputWrapper}>
+              <TextInput
+                style={styles.passwordInput}
+                placeholder="Create a password"
+                placeholderTextColor="#A79DB1"
+                secureTextEntry={!showRegisterPassword}
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={registerPassword}
+                onChangeText={setRegisterPassword}
+              />
+
+              <TouchableOpacity
+                style={styles.eyeButton}
+                onPress={() =>
+                  setShowRegisterPassword(!showRegisterPassword)
+                }
+                activeOpacity={0.7}
+              >
+                <Text style={styles.eyeIcon}>
+                  {showRegisterPassword ? '🙈' : '👁'}
+                </Text>
+              </TouchableOpacity>
+            </View>
 
             <TouchableOpacity
               style={[styles.authButton, loading && { opacity: 0.7 }]}
@@ -572,7 +765,6 @@ export default function App() {
 
             <Text style={styles.switchText}>
               Already have an account?
-
               <Text
                 style={styles.switchLink}
                 onPress={() => setScreen('login')}
@@ -588,6 +780,9 @@ export default function App() {
 
   // =====================================
   // SCREEN NAVIGATION
+  // IMPORTANT: Call these functions directly.
+  // Do not render them as <LoginPage /> etc.
+  // This prevents input focus from being lost.
   // =====================================
 
   if (screen === 'login') {
@@ -600,16 +795,119 @@ export default function App() {
 
   if (screen === 'dashboard') {
     return (
-      <DashboardScreen
-        userName={userName}
-        onLogout={() => {
-          setAccessToken('');
-          setUserName('');
-          setLoginEmail('');
-          setLoginPassword('');
-          setLoginMessage('');
-          setScreen('welcome');
-        }}
+      <View style={styles.dashboardWrapper}>
+        <View style={styles.notificationCard}>
+          <View style={styles.notificationTextArea}>
+            <Text style={styles.notificationTitle}>
+              {pushEnabled
+                ? '✓ Browser notifications enabled'
+                : 'Stay on top of your reminders'}
+            </Text>
+
+            <Text style={styles.notificationDescription}>
+              {pushEnabled
+                ? 'This browser is registered to receive LifeSync reminders.'
+                : 'Allow notifications so LifeSync can alert you about reminders.'}
+            </Text>
+
+            {pushMessage !== '' && (
+              <Text style={styles.notificationMessage}>
+                {pushMessage}
+              </Text>
+            )}
+          </View>
+
+          {!pushEnabled && (
+            <TouchableOpacity
+              style={[
+                styles.notificationButton,
+                pushLoading && { opacity: 0.6 },
+              ]}
+              onPress={handleEnableNotifications}
+              disabled={pushLoading}
+            >
+              <Text style={styles.notificationButtonText}>
+                {pushLoading
+                  ? 'Enabling...'
+                  : 'Enable Notifications'}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <DashboardScreen
+          userName={userName}
+          accessToken={accessToken}
+          onNavigate={setScreen}
+          onLogout={handleLogout}
+        />
+      </View>
+    );
+  }
+
+  if (screen === 'tasks') {
+    return (
+      <TasksScreen
+        accessToken={accessToken}
+        onBack={() => setScreen('dashboard')}
+      />
+    );
+  }
+
+  if (screen === 'goals') {
+    return (
+      <GoalsScreen
+        accessToken={accessToken}
+        onBack={() => setScreen('dashboard')}
+      />
+    );
+  }
+
+  if (screen === 'expenses') {
+    return (
+      <ExpensesScreen
+        accessToken={accessToken}
+        onBack={() => setScreen('dashboard')}
+      />
+    );
+  }
+
+  if (screen === 'study') {
+    return (
+      <StudyTrackerScreen
+        accessToken={accessToken}
+        onBack={() => setScreen('dashboard')}
+      />
+    );
+  }
+
+  if (screen === 'notes') {
+    return (
+      <NotesScreen
+        accessToken={accessToken}
+        onBack={() => setScreen('dashboard')}
+      />
+    );
+  }
+
+  if (screen === 'calendar') {
+    return (
+      <CalendarScreen
+        accessToken={accessToken}
+        onBack={() => setScreen('dashboard')}
+      />
+    );
+  }
+
+  // =====================================
+  // REMINDERS SCREEN
+  // =====================================
+
+  if (screen === 'reminders') {
+    return (
+      <RemindersScreen
+        accessToken={accessToken}
+        onBack={() => setScreen('dashboard')}
       />
     );
   }
@@ -622,6 +920,25 @@ export default function App() {
 // =====================================
 
 const styles = StyleSheet.create({
+
+  loadingScreen: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F8F6FA',
+  },
+
+  loadingLogo: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#7251B5',
+  },
+
+  loadingText: {
+    marginTop: 12,
+    color: '#82778D',
+    fontSize: 14,
+  },
 
   page: {
     flex: 1,
@@ -1153,6 +1470,37 @@ const styles = StyleSheet.create({
     color: '#40354B',
   },
 
+  // PASSWORD FIELD WITH EYE BUTTON
+
+  passwordInputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5DDEB',
+    borderRadius: 9,
+    backgroundColor: '#FCFAFD',
+    paddingRight: 12,
+  },
+
+  passwordInput: {
+    flex: 1,
+    padding: 15,
+    fontSize: 14,
+    color: '#40354B',
+    outlineStyle: 'none',
+  },
+
+  eyeButton: {
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  eyeIcon: {
+    fontSize: 20,
+  },
+
   forgotButton: {
     alignSelf: 'flex-end',
     marginTop: 12,
@@ -1195,6 +1543,67 @@ const styles = StyleSheet.create({
     color: '#7251B5',
     fontSize: 13,
     textAlign: 'center',
+  },
+
+  // DASHBOARD NOTIFICATION SECTION
+
+  dashboardWrapper: {
+    flex: 1,
+    backgroundColor: '#F8F6FA',
+  },
+
+  notificationCard: {
+    backgroundColor: '#F0EAF8',
+    marginHorizontal: 20,
+    marginTop: 15,
+    marginBottom: 10,
+    padding: 16,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: '#E5D9F2',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+
+  notificationTextArea: {
+    flex: 1,
+    minWidth: 200,
+  },
+
+  notificationTitle: {
+    color: '#49375F',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+
+  notificationDescription: {
+    color: '#88769B',
+    fontSize: 12,
+    marginTop: 5,
+    lineHeight: 18,
+  },
+
+  notificationMessage: {
+    color: '#7251B5',
+    fontSize: 12,
+    marginTop: 7,
+    fontWeight: '600',
+  },
+
+  notificationButton: {
+    backgroundColor: '#7251B5',
+    paddingHorizontal: 17,
+    paddingVertical: 12,
+    borderRadius: 9,
+  },
+
+  notificationButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: 'bold',
   },
 
 });

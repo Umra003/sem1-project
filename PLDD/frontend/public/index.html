@@ -1,0 +1,57 @@
+
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>%WEB_TITLE%</title>
+
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+
+      body {
+        overflow: hidden;
+      }
+
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+
+    <!-- LifeSync Push Notification Support -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', async function () {
+          try {
+            const registration =
+              await navigator.serviceWorker.register('/sw.js');
+
+            console.log(
+              'LifeSync service worker registered:',
+              registration.scope
+            );
+          } catch (error) {
+            console.error(
+              'Service worker registration failed:',
+              error
+            );
+          }
+        });
+      }
+    </script>
+  </head>
+
+  <body>
+    <noscript>
+      You need to enable JavaScript to run this app.
+    </noscript>
+
+    <div id="root"></div>
+  </body>
+</html>
