@@ -34,10 +34,13 @@ class RegisterSerializer(serializers.ModelSerializer):
 
         display_name = validated_data.pop('display_name', '')
         user = User.objects.create_user(**validated_data)
+
         UserProfile.objects.create(
             user=user,
-            display_name=display_name
+            display_name=display_name,
+            has_seen_welcome=False
         )
+
         return user
 
 

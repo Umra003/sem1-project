@@ -129,45 +129,64 @@ class PushSubscriptionViewSet(UserOwnedViewSet):
 def user_profile(request):
     user = request.user
 
+    profile, created = UserProfile.objects.get_or_create(
+        user=user
+    )
+
     if request.method == 'PATCH':
-        display_name = request.data.get('display_name')
 
-        if not isinstance(display_name, str):
-            return Response(
-                {'error': 'Please enter a valid display name.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+        # Update display name when supplied
+        if 'display_name' in request.data:
+            display_name = request.data.get('display_name')
 
-        display_name = display_name.strip()
+            if not isinstance(display_name, str):
+                return Response(
+                    {'error': 'Please enter a valid display name.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
 
-        if not display_name:
-            return Response(
-                {'error': 'Display name cannot be empty.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+            display_name = display_name.strip()
 
-        if len(display_name) > 100:
-            return Response(
-                {'error': 'Display name must be 100 characters or fewer.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+            if not display_name:
+                return Response(
+                    {'error': 'Display name cannot be empty.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
 
-        profile, created = UserProfile.objects.get_or_create(
-            user=user,
-            defaults={'display_name': display_name}
-        )
+            if len(display_name) > 100:
+                return Response(
+                    {
+                        'error':
+                        'Display name must be 100 characters or fewer.'
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
 
-        if not created:
             profile.display_name = display_name
-            profile.save()
 
-    profile = UserProfile.objects.filter(user=user).first()
+        # Mark the first-time welcome as completed
+        if 'has_seen_welcome' in request.data:
+            has_seen_welcome = request.data.get('has_seen_welcome')
+
+            if not isinstance(has_seen_welcome, bool):
+                return Response(
+                    {
+                        'error':
+                        'has_seen_welcome must be true or false.'
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            profile.has_seen_welcome = has_seen_welcome
+
+        profile.save()
 
     return Response({
         'id': user.id,
         'username': user.username,
         'email': user.email,
-        'display_name': profile.display_name if profile else ''
+        'display_name': profile.display_name,
+        'has_seen_welcome': profile.has_seen_welcome,
     })
 
 

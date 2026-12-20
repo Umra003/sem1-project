@@ -8,6 +8,11 @@ class UserProfile(models.Model):
         User, on_delete=models.CASCADE, related_name='profile'
     )
     display_name = models.CharField(max_length=100, blank=True)
+
+    # Existing accounts will receive True during migration.
+    # New accounts will explicitly receive False during registration.
+    has_seen_welcome = models.BooleanField(default=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
