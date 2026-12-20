@@ -7,7 +7,7 @@ import {
 
 const API = 'http://127.0.0.1:8000/api/users/expenses/';
 
-export default function ExpensesScreen({ accessToken, onBack }) {
+export default function ExpensesScreen({ accessToken, onBack, darkMode = false }) {
   const [expenses, setExpenses] = useState([]);
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
@@ -16,6 +16,28 @@ export default function ExpensesScreen({ accessToken, onBack }) {
   const [type, setType] = useState('Expense');
   const [description, setDescription] = useState('');
   const [message, setMessage] = useState('');
+
+  const colors = darkMode ? {
+    background: '#10111B',
+    card: '#191B29',
+    input: '#242638',
+    text: '#F3F0FA',
+    muted: '#A5A1B5',
+    border: '#303247',
+    accent: '#A58BFA',
+    buttonLight: '#29263B',
+  } : {
+    background: '#F7F5FC',
+    card: '#FFFFFF',
+    input: '#F7F5FC',
+    text: '#302944',
+    muted: '#898397',
+    border: '#E9E3F5',
+    accent: '#7654C8',
+    buttonLight: '#F0EDF7',
+  };
+
+  const styles = createStyles(colors);
 
   const headers = {
     'Content-Type': 'application/json',
@@ -117,7 +139,10 @@ export default function ExpensesScreen({ accessToken, onBack }) {
     })}`;
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={styles.content}
+    >
       <TouchableOpacity onPress={onBack}>
         <Text style={styles.back}>← Back to Dashboard</Text>
       </TouchableOpacity>
@@ -170,6 +195,7 @@ export default function ExpensesScreen({ accessToken, onBack }) {
         <TextInput
           style={styles.input}
           placeholder="Transaction title"
+          placeholderTextColor={colors.muted}
           value={title}
           onChangeText={setTitle}
         />
@@ -177,6 +203,7 @@ export default function ExpensesScreen({ accessToken, onBack }) {
         <TextInput
           style={styles.input}
           placeholder="Amount (₹)"
+          placeholderTextColor={colors.muted}
           value={amount}
           onChangeText={setAmount}
           keyboardType="decimal-pad"
@@ -185,6 +212,7 @@ export default function ExpensesScreen({ accessToken, onBack }) {
         <TextInput
           style={styles.input}
           placeholder="Category (e.g. Food, Travel, Salary)"
+          placeholderTextColor={colors.muted}
           value={category}
           onChangeText={setCategory}
         />
@@ -192,6 +220,7 @@ export default function ExpensesScreen({ accessToken, onBack }) {
         <TextInput
           style={styles.input}
           placeholder="Date (YYYY-MM-DD)"
+          placeholderTextColor={colors.muted}
           value={date}
           onChangeText={setDate}
         />
@@ -199,16 +228,22 @@ export default function ExpensesScreen({ accessToken, onBack }) {
         <TextInput
           style={[styles.input, styles.multiline]}
           placeholder="Description (optional)"
+          placeholderTextColor={colors.muted}
           value={description}
           onChangeText={setDescription}
           multiline
         />
 
-        <TouchableOpacity style={styles.button} onPress={addExpense}>
+        <TouchableOpacity
+          style={styles.button}
+          onPress={addExpense}
+        >
           <Text style={styles.buttonText}>+ Save Transaction</Text>
         </TouchableOpacity>
 
-        {!!message && <Text style={styles.message}>{message}</Text>}
+        {!!message && (
+          <Text style={styles.message}>{message}</Text>
+        )}
       </View>
 
       <Text style={styles.sectionTitle}>
@@ -226,7 +261,9 @@ export default function ExpensesScreen({ accessToken, onBack }) {
         expenses.map(item => (
           <View key={item.id} style={styles.transaction}>
             <View style={styles.transactionInfo}>
-              <Text style={styles.transactionTitle}>{item.title}</Text>
+              <Text style={styles.transactionTitle}>
+                {item.title}
+              </Text>
               <Text style={styles.meta}>
                 {item.category} • {item.date}
               </Text>
@@ -253,37 +290,179 @@ export default function ExpensesScreen({ accessToken, onBack }) {
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#F7F5FC' },
-  content: { padding: 22, paddingBottom: 50, maxWidth: 900, width: '100%', alignSelf: 'center' },
-  back: { color: '#7654C8', fontWeight: '700', marginBottom: 22 },
-  heading: { fontSize: 30, fontWeight: '800', color: '#29233B' },
-  subtitle: { color: '#898397', marginTop: 6, marginBottom: 20 },
-  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 22 },
-  summaryCard: { flex: 1, minWidth: 130, backgroundColor: '#FFFFFF', padding: 15, borderRadius: 14 },
-  summaryLabel: { color: '#898397', fontSize: 12, marginBottom: 8 },
-  income: { color: '#239B70', fontWeight: '800' },
-  expense: { color: '#D95365', fontWeight: '800' },
-  balance: { color: '#7654C8', fontWeight: '800' },
-  card: { backgroundColor: '#FFFFFF', padding: 20, borderRadius: 18, marginBottom: 25 },
-  cardTitle: { fontSize: 18, fontWeight: '700', color: '#302944', marginBottom: 15 },
-  row: { flexDirection: 'row', gap: 10, marginBottom: 15 },
-  typeButton: { padding: 11, borderRadius: 10, backgroundColor: '#F0EDF7', flex: 1, alignItems: 'center' },
-  selectedType: { backgroundColor: '#7654C8' },
-  typeText: { color: '#625A70', fontWeight: '700' },
-  selectedTypeText: { color: '#FFFFFF' },
-  input: { backgroundColor: '#F7F5FC', padding: 13, borderRadius: 10, marginBottom: 12, color: '#302944' },
-  multiline: { minHeight: 70, textAlignVertical: 'top' },
-  button: { backgroundColor: '#7654C8', padding: 14, borderRadius: 11, alignItems: 'center' },
-  buttonText: { color: '#FFFFFF', fontWeight: '700' },
-  message: { color: '#7654C8', marginTop: 12 },
-  sectionTitle: { fontSize: 20, fontWeight: '800', color: '#302944', marginBottom: 13 },
-  empty: { backgroundColor: '#FFFFFF', padding: 25, borderRadius: 15, alignItems: 'center' },
-  emptyTitle: { fontWeight: '700', color: '#302944', fontSize: 17 },
-  transaction: { backgroundColor: '#FFFFFF', padding: 16, borderRadius: 14, marginBottom: 11, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
-  transactionInfo: { flex: 1 },
-  transactionTitle: { color: '#302944', fontWeight: '700', fontSize: 15 },
-  meta: { color: '#938BA0', marginTop: 6, fontSize: 12 },
-  transactionRight: { alignItems: 'flex-end', gap: 8 },
-  deleteText: { color: '#D95365', fontWeight: '700', fontSize: 12 },
+const createStyles = colors => StyleSheet.create({
+  page: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    padding: 22,
+    paddingBottom: 50,
+    maxWidth: 900,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  back: {
+    color: colors.accent,
+    fontWeight: '700',
+    marginBottom: 22,
+  },
+  heading: {
+    fontSize: 30,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  subtitle: {
+    color: colors.muted,
+    marginTop: 6,
+    marginBottom: 20,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 22,
+  },
+  summaryCard: {
+    flex: 1,
+    minWidth: 130,
+    backgroundColor: colors.card,
+    padding: 15,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  summaryLabel: {
+    color: colors.muted,
+    fontSize: 12,
+    marginBottom: 8,
+  },
+  income: {
+    color: '#36B88A',
+    fontWeight: '800',
+  },
+  expense: {
+    color: '#E66B79',
+    fontWeight: '800',
+  },
+  balance: {
+    color: colors.accent,
+    fontWeight: '800',
+  },
+  card: {
+    backgroundColor: colors.card,
+    padding: 20,
+    borderRadius: 18,
+    marginBottom: 25,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.text,
+    marginBottom: 15,
+  },
+  row: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 15,
+  },
+  typeButton: {
+    padding: 11,
+    borderRadius: 10,
+    backgroundColor: colors.buttonLight,
+    flex: 1,
+    alignItems: 'center',
+  },
+  selectedType: {
+    backgroundColor: colors.accent,
+  },
+  typeText: {
+    color: colors.muted,
+    fontWeight: '700',
+  },
+  selectedTypeText: {
+    color: '#FFFFFF',
+  },
+  input: {
+    backgroundColor: colors.input,
+    padding: 13,
+    borderRadius: 10,
+    marginBottom: 12,
+    color: colors.text,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  multiline: {
+    minHeight: 70,
+    textAlignVertical: 'top',
+  },
+  button: {
+    backgroundColor: colors.accent,
+    padding: 14,
+    borderRadius: 11,
+    alignItems: 'center',
+  },
+  buttonText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  message: {
+    color: colors.accent,
+    marginTop: 12,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: colors.text,
+    marginBottom: 13,
+  },
+  empty: {
+    backgroundColor: colors.card,
+    padding: 25,
+    borderRadius: 15,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  emptyTitle: {
+    fontWeight: '700',
+    color: colors.text,
+    fontSize: 17,
+  },
+  transaction: {
+    backgroundColor: colors.card,
+    padding: 16,
+    borderRadius: 14,
+    marginBottom: 11,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  transactionInfo: {
+    flex: 1,
+  },
+  transactionTitle: {
+    color: colors.text,
+    fontWeight: '700',
+    fontSize: 15,
+  },
+  meta: {
+    color: colors.muted,
+    marginTop: 6,
+    fontSize: 12,
+  },
+  transactionRight: {
+    alignItems: 'flex-end',
+    gap: 8,
+  },
+  deleteText: {
+    color: '#E66B79',
+    fontWeight: '700',
+    fontSize: 12,
+  },
 });

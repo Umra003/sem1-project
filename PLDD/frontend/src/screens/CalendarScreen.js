@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState, useCallback } from 'react';
 
 import {
@@ -19,7 +18,11 @@ const REFRESH_API = 'http://127.0.0.1:8000/api/token/refresh/';
 const ACCESS_KEY = 'lifesync_access';
 const REFRESH_KEY = 'lifesync_refresh';
 
-export default function CalendarScreen({ accessToken, onBack }) {
+export default function CalendarScreen({
+  accessToken,
+  onBack,
+  darkMode = false,
+}) {
   const [events, setEvents] = useState([]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -32,9 +35,34 @@ export default function CalendarScreen({ accessToken, onBack }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  const colors = darkMode
+    ? {
+        background: '#10111B',
+        card: '#191B29',
+        input: '#242638',
+        text: '#F3F0FA',
+        muted: '#A5A1B5',
+        border: '#303247',
+        accent: '#A58BFA',
+        soft: '#29263B',
+        danger: '#FF7185',
+      }
+    : {
+        background: '#F7F5FC',
+        card: '#FFFFFF',
+        input: '#F7F5FC',
+        text: '#302944',
+        muted: '#898397',
+        border: '#E9E3F5',
+        accent: '#7654C8',
+        soft: '#F0EDF7',
+        danger: '#D95365',
+      };
+
+  const styles = createStyles(colors);
+
   const getValidAccessToken = async () => {
-    let currentToken =
-      await AsyncStorage.getItem(ACCESS_KEY);
+    let currentToken = await AsyncStorage.getItem(ACCESS_KEY);
 
     if (!currentToken) {
       currentToken = accessToken;
@@ -48,8 +76,7 @@ export default function CalendarScreen({ accessToken, onBack }) {
   };
 
   const refreshAccessToken = async () => {
-    const refreshToken =
-      await AsyncStorage.getItem(REFRESH_KEY);
+    const refreshToken = await AsyncStorage.getItem(REFRESH_KEY);
 
     if (!refreshToken) {
       throw new Error('Session expired. Please log in again.');
@@ -90,8 +117,8 @@ export default function CalendarScreen({ accessToken, onBack }) {
   const authenticatedRequest = async (url, options = {}) => {
     let token = await getValidAccessToken();
 
-    const makeRequest = (access) => {
-      return fetch(url, {
+    const makeRequest = (access) =>
+      fetch(url, {
         ...options,
         headers: {
           ...(options.headers || {}),
@@ -99,7 +126,6 @@ export default function CalendarScreen({ accessToken, onBack }) {
           Authorization: `Bearer ${access}`,
         },
       });
-    };
 
     let response = await makeRequest(token);
 
@@ -235,6 +261,7 @@ export default function CalendarScreen({ accessToken, onBack }) {
         <TextInput
           style={styles.input}
           placeholder="Event title"
+          placeholderTextColor={colors.muted}
           value={title}
           onChangeText={setTitle}
         />
@@ -242,6 +269,7 @@ export default function CalendarScreen({ accessToken, onBack }) {
         <TextInput
           style={styles.input}
           placeholder="Event date (YYYY-MM-DD)"
+          placeholderTextColor={colors.muted}
           value={date}
           onChangeText={setDate}
         />
@@ -249,6 +277,7 @@ export default function CalendarScreen({ accessToken, onBack }) {
         <TextInput
           style={styles.input}
           placeholder="Time (HH:MM, 24-hour format)"
+          placeholderTextColor={colors.muted}
           value={time}
           onChangeText={setTime}
         />
@@ -256,6 +285,7 @@ export default function CalendarScreen({ accessToken, onBack }) {
         <TextInput
           style={styles.input}
           placeholder="Location (optional)"
+          placeholderTextColor={colors.muted}
           value={location}
           onChangeText={setLocation}
         />
@@ -263,6 +293,7 @@ export default function CalendarScreen({ accessToken, onBack }) {
         <TextInput
           style={[styles.input, styles.multiline]}
           placeholder="Event description"
+          placeholderTextColor={colors.muted}
           value={description}
           onChangeText={setDescription}
           multiline
@@ -292,7 +323,7 @@ export default function CalendarScreen({ accessToken, onBack }) {
 
       {loading ? (
         <View style={styles.empty}>
-          <ActivityIndicator color="#7654C8" size="large" />
+          <ActivityIndicator color={colors.accent} size="large" />
           <Text style={styles.subtitle}>
             Loading your events...
           </Text>
@@ -354,159 +385,168 @@ export default function CalendarScreen({ accessToken, onBack }) {
   );
 }
 
-const styles = StyleSheet.create({
-  page: {
-    flex: 1,
-    backgroundColor: '#F7F5FC',
-  },
+const createStyles = (colors) =>
+  StyleSheet.create({
+    page: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
 
-  content: {
-    padding: 22,
-    paddingBottom: 50,
-    maxWidth: 900,
-    width: '100%',
-    alignSelf: 'center',
-  },
+    content: {
+      padding: 22,
+      paddingBottom: 50,
+      maxWidth: 900,
+      width: '100%',
+      alignSelf: 'center',
+    },
 
-  back: {
-    color: '#7654C8',
-    fontWeight: '700',
-    marginBottom: 22,
-  },
+    back: {
+      color: colors.accent,
+      fontWeight: '700',
+      marginBottom: 22,
+    },
 
-  heading: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: '#29233B',
-  },
+    heading: {
+      fontSize: 30,
+      fontWeight: '800',
+      color: colors.text,
+    },
 
-  subtitle: {
-    color: '#898397',
-    marginTop: 6,
-    marginBottom: 20,
-  },
+    subtitle: {
+      color: colors.muted,
+      marginTop: 6,
+      marginBottom: 20,
+    },
 
-  card: {
-    backgroundColor: '#FFFFFF',
-    padding: 20,
-    borderRadius: 18,
-    marginBottom: 25,
-  },
+    card: {
+      backgroundColor: colors.card,
+      padding: 20,
+      borderRadius: 18,
+      marginBottom: 25,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
 
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#302944',
-    marginBottom: 15,
-  },
+    cardTitle: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: colors.text,
+      marginBottom: 15,
+    },
 
-  input: {
-    backgroundColor: '#F7F5FC',
-    padding: 13,
-    borderRadius: 10,
-    marginBottom: 12,
-    color: '#302944',
-  },
+    input: {
+      backgroundColor: colors.input,
+      padding: 13,
+      borderRadius: 10,
+      marginBottom: 12,
+      color: colors.text,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
 
-  multiline: {
-    minHeight: 85,
-    textAlignVertical: 'top',
-  },
+    multiline: {
+      minHeight: 85,
+      textAlignVertical: 'top',
+    },
 
-  button: {
-    backgroundColor: '#7654C8',
-    padding: 14,
-    borderRadius: 11,
-    alignItems: 'center',
-  },
+    button: {
+      backgroundColor: colors.accent,
+      padding: 14,
+      borderRadius: 11,
+      alignItems: 'center',
+    },
 
-  disabledButton: {
-    opacity: 0.6,
-  },
+    disabledButton: {
+      opacity: 0.6,
+    },
 
-  buttonText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
+    buttonText: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+    },
 
-  message: {
-    color: '#7654C8',
-    marginTop: 12,
-    lineHeight: 20,
-  },
+    message: {
+      color: colors.accent,
+      marginTop: 12,
+      lineHeight: 20,
+    },
 
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#302944',
-    marginBottom: 13,
-  },
+    sectionTitle: {
+      fontSize: 20,
+      fontWeight: '800',
+      color: colors.text,
+      marginBottom: 13,
+    },
 
-  empty: {
-    backgroundColor: '#FFFFFF',
-    padding: 25,
-    borderRadius: 15,
-    alignItems: 'center',
-  },
+    empty: {
+      backgroundColor: colors.card,
+      padding: 25,
+      borderRadius: 15,
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
 
-  eventCard: {
-    backgroundColor: '#FFFFFF',
-    padding: 17,
-    borderRadius: 15,
-    marginBottom: 13,
-    flexDirection: 'row',
-    gap: 15,
-  },
+    eventCard: {
+      backgroundColor: colors.card,
+      padding: 17,
+      borderRadius: 15,
+      marginBottom: 13,
+      flexDirection: 'row',
+      gap: 15,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
 
-  eventDate: {
-    backgroundColor: '#F0EDF7',
-    borderRadius: 11,
-    padding: 12,
-    alignSelf: 'flex-start',
-    minWidth: 90,
-    alignItems: 'center',
-  },
+    eventDate: {
+      backgroundColor: colors.soft,
+      borderRadius: 11,
+      padding: 12,
+      alignSelf: 'flex-start',
+      minWidth: 90,
+      alignItems: 'center',
+    },
 
-  dateText: {
-    color: '#7654C8',
-    fontWeight: '800',
-    fontSize: 12,
-  },
+    dateText: {
+      color: colors.accent,
+      fontWeight: '800',
+      fontSize: 12,
+    },
 
-  timeText: {
-    color: '#7654C8',
-    marginTop: 6,
-    fontSize: 12,
-  },
+    timeText: {
+      color: colors.accent,
+      marginTop: 6,
+      fontSize: 12,
+    },
 
-  eventInfo: {
-    flex: 1,
-  },
+    eventInfo: {
+      flex: 1,
+    },
 
-  eventTitle: {
-    color: '#302944',
-    fontWeight: '800',
-    fontSize: 16,
-  },
+    eventTitle: {
+      color: colors.text,
+      fontWeight: '800',
+      fontSize: 16,
+    },
 
-  meta: {
-    color: '#938BA0',
-    marginTop: 7,
-    fontSize: 12,
-  },
+    meta: {
+      color: colors.muted,
+      marginTop: 7,
+      fontSize: 12,
+    },
 
-  description: {
-    color: '#777184',
-    marginTop: 8,
-  },
+    description: {
+      color: colors.muted,
+      marginTop: 8,
+    },
 
-  deleteButton: {
-    marginTop: 13,
-    alignSelf: 'flex-start',
-  },
+    deleteButton: {
+      marginTop: 13,
+      alignSelf: 'flex-start',
+    },
 
-  deleteText: {
-    color: '#D95365',
-    fontWeight: '700',
-  },
-});
+    deleteText: {
+      color: colors.danger,
+      fontWeight: '700',
+    },
+  });

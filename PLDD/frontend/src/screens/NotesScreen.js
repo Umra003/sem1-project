@@ -7,13 +7,35 @@ import {
 
 const API = 'http://127.0.0.1:8000/api/users/notes/';
 
-export default function NotesScreen({ accessToken, onBack }) {
+export default function NotesScreen({ accessToken, onBack, darkMode = false }) {
   const [notes, setNotes] = useState([]);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const colors = darkMode ? {
+    background: '#10111B',
+    card: '#191B29',
+    input: '#242638',
+    text: '#F3F0FA',
+    muted: '#A5A1B5',
+    border: '#303247',
+    accent: '#A58BFA',
+    buttonLight: '#29263B',
+  } : {
+    background: '#F7F5FC',
+    card: '#FFFFFF',
+    input: '#F7F5FC',
+    text: '#302944',
+    muted: '#898397',
+    border: '#E9E3F5',
+    accent: '#7654C8',
+    buttonLight: '#F0EDF7',
+  };
+
+  const styles = createStyles(colors);
 
   const headers = {
     'Content-Type': 'application/json',
@@ -61,10 +83,12 @@ export default function NotesScreen({ accessToken, onBack }) {
       });
 
       if (response.ok) {
+        const wasEditing = editingId !== null;
+
         setTitle('');
         setContent('');
         setEditingId(null);
-        setMessage(editingId ? 'Note updated!' : 'Note saved!');
+        setMessage(wasEditing ? 'Note updated!' : 'Note saved!');
         loadNotes();
       } else {
         const error = await response.json();
@@ -111,7 +135,10 @@ export default function NotesScreen({ accessToken, onBack }) {
   };
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={styles.content}
+    >
       <TouchableOpacity onPress={onBack}>
         <Text style={styles.back}>← Back to Dashboard</Text>
       </TouchableOpacity>
@@ -129,6 +156,7 @@ export default function NotesScreen({ accessToken, onBack }) {
         <TextInput
           style={styles.input}
           placeholder="Note title"
+          placeholderTextColor={colors.muted}
           value={title}
           onChangeText={setTitle}
         />
@@ -136,13 +164,17 @@ export default function NotesScreen({ accessToken, onBack }) {
         <TextInput
           style={[styles.input, styles.multiline]}
           placeholder="Write your thoughts here..."
+          placeholderTextColor={colors.muted}
           value={content}
           onChangeText={setContent}
           multiline
         />
 
         <TouchableOpacity
-          style={styles.button}
+          style={[
+            styles.button,
+            loading && styles.disabledButton,
+          ]}
           onPress={saveNote}
           disabled={loading}
         >
@@ -156,12 +188,17 @@ export default function NotesScreen({ accessToken, onBack }) {
         </TouchableOpacity>
 
         {editingId !== null && (
-          <TouchableOpacity style={styles.cancelButton} onPress={cancelEdit}>
+          <TouchableOpacity
+            style={styles.cancelButton}
+            onPress={cancelEdit}
+          >
             <Text style={styles.cancelText}>Cancel Editing</Text>
           </TouchableOpacity>
         )}
 
-        {!!message && <Text style={styles.message}>{message}</Text>}
+        {!!message && (
+          <Text style={styles.message}>{message}</Text>
+        )}
       </View>
 
       <Text style={styles.sectionTitle}>
@@ -197,27 +234,128 @@ export default function NotesScreen({ accessToken, onBack }) {
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#F7F5FC' },
-  content: { padding: 22, paddingBottom: 50, maxWidth: 900, width: '100%', alignSelf: 'center' },
-  back: { color: '#7654C8', fontWeight: '700', marginBottom: 22 },
-  heading: { fontSize: 30, fontWeight: '800', color: '#29233B' },
-  subtitle: { color: '#898397', marginTop: 6, marginBottom: 20 },
-  card: { backgroundColor: '#FFFFFF', padding: 20, borderRadius: 18, marginBottom: 25 },
-  cardTitle: { fontSize: 18, fontWeight: '700', color: '#302944', marginBottom: 15 },
-  input: { backgroundColor: '#F7F5FC', padding: 13, borderRadius: 10, marginBottom: 12, color: '#302944' },
-  multiline: { minHeight: 160, textAlignVertical: 'top' },
-  button: { backgroundColor: '#7654C8', padding: 14, borderRadius: 11, alignItems: 'center' },
-  buttonText: { color: '#FFFFFF', fontWeight: '700' },
-  cancelButton: { padding: 12, alignItems: 'center' },
-  cancelText: { color: '#7654C8', fontWeight: '700' },
-  message: { color: '#7654C8', marginTop: 12 },
-  sectionTitle: { fontSize: 20, fontWeight: '800', color: '#302944', marginBottom: 13 },
-  empty: { backgroundColor: '#FFFFFF', padding: 25, borderRadius: 15, alignItems: 'center' },
-  noteCard: { backgroundColor: '#FFFFFF', padding: 18, borderRadius: 15, marginBottom: 13 },
-  noteTitle: { color: '#302944', fontSize: 17, fontWeight: '800' },
-  noteContent: { color: '#777184', marginTop: 10, lineHeight: 22 },
-  actions: { flexDirection: 'row', gap: 20, marginTop: 17 },
-  editText: { color: '#7654C8', fontWeight: '700' },
-  deleteText: { color: '#D95365', fontWeight: '700' },
+const createStyles = colors => StyleSheet.create({
+  page: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    padding: 22,
+    paddingBottom: 50,
+    maxWidth: 900,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  back: {
+    color: colors.accent,
+    fontWeight: '700',
+    marginBottom: 22,
+  },
+  heading: {
+    fontSize: 30,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  subtitle: {
+    color: colors.muted,
+    marginTop: 6,
+    marginBottom: 20,
+  },
+  card: {
+    backgroundColor: colors.card,
+    padding: 20,
+    borderRadius: 18,
+    marginBottom: 25,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.text,
+    marginBottom: 15,
+  },
+  input: {
+    backgroundColor: colors.input,
+    padding: 13,
+    borderRadius: 10,
+    marginBottom: 12,
+    color: colors.text,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  multiline: {
+    minHeight: 160,
+    textAlignVertical: 'top',
+  },
+  button: {
+    backgroundColor: colors.accent,
+    padding: 14,
+    borderRadius: 11,
+    alignItems: 'center',
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
+  buttonText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  cancelButton: {
+    padding: 12,
+    alignItems: 'center',
+  },
+  cancelText: {
+    color: colors.accent,
+    fontWeight: '700',
+  },
+  message: {
+    color: colors.accent,
+    marginTop: 12,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: colors.text,
+    marginBottom: 13,
+  },
+  empty: {
+    backgroundColor: colors.card,
+    padding: 25,
+    borderRadius: 15,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  noteCard: {
+    backgroundColor: colors.card,
+    padding: 18,
+    borderRadius: 15,
+    marginBottom: 13,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  noteTitle: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  noteContent: {
+    color: colors.muted,
+    marginTop: 10,
+    lineHeight: 22,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 20,
+    marginTop: 17,
+  },
+  editText: {
+    color: colors.accent,
+    fontWeight: '700',
+  },
+  deleteText: {
+    color: '#E66B79',
+    fontWeight: '700',
+  },
 });
