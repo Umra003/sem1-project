@@ -31,6 +31,12 @@ from .serializers import (
     PushSubscriptionSerializer,
 )
 
+from .intelligence import build_intelligence
+
+
+# ------------------------------------------
+# USER REGISTRATION
+# ------------------------------------------
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
@@ -51,6 +57,10 @@ def register_user(request):
     )
 
 
+# ------------------------------------------
+# COMMON USER-OWNED VIEWSET
+# ------------------------------------------
+
 class UserOwnedViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
@@ -61,40 +71,72 @@ class UserOwnedViewSet(viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
+# ------------------------------------------
+# TASKS
+# ------------------------------------------
+
 class TaskViewSet(UserOwnedViewSet):
     queryset = Task.objects.all()
     serializer_class = TaskSerializer
 
+
+# ------------------------------------------
+# GOALS
+# ------------------------------------------
 
 class GoalViewSet(UserOwnedViewSet):
     queryset = Goal.objects.all()
     serializer_class = GoalSerializer
 
 
+# ------------------------------------------
+# EXPENSES
+# ------------------------------------------
+
 class ExpenseViewSet(UserOwnedViewSet):
     queryset = Expense.objects.all()
     serializer_class = ExpenseSerializer
 
+
+# ------------------------------------------
+# STUDY SESSIONS
+# ------------------------------------------
 
 class StudySessionViewSet(UserOwnedViewSet):
     queryset = StudySession.objects.all()
     serializer_class = StudySessionSerializer
 
 
+# ------------------------------------------
+# NOTES
+# ------------------------------------------
+
 class NoteViewSet(UserOwnedViewSet):
     queryset = Note.objects.all()
     serializer_class = NoteSerializer
 
+
+# ------------------------------------------
+# EVENTS
+# ------------------------------------------
 
 class EventViewSet(UserOwnedViewSet):
     queryset = Event.objects.all()
     serializer_class = EventSerializer
 
 
+# ------------------------------------------
+# REMINDERS
+# ------------------------------------------
+
 class ReminderViewSet(UserOwnedViewSet):
     queryset = Reminder.objects.all()
     serializer_class = ReminderSerializer
 
+
+# ------------------------------------------
+# PUSH NOTIFICATIONS
+# ------------------------------------------
 
 class PushSubscriptionViewSet(UserOwnedViewSet):
     queryset = PushSubscription.objects.all()
@@ -124,6 +166,10 @@ class PushSubscriptionViewSet(UserOwnedViewSet):
         )
 
 
+# ------------------------------------------
+# USER PROFILE
+# ------------------------------------------
+
 @api_view(['GET', 'PATCH'])
 @permission_classes([IsAuthenticated])
 def user_profile(request):
@@ -135,7 +181,6 @@ def user_profile(request):
 
     if request.method == 'PATCH':
 
-        # Update display name when supplied
         if 'display_name' in request.data:
             display_name = request.data.get('display_name')
 
@@ -164,7 +209,6 @@ def user_profile(request):
 
             profile.display_name = display_name
 
-        # Mark the first-time welcome as completed
         if 'has_seen_welcome' in request.data:
             has_seen_welcome = request.data.get('has_seen_welcome')
 
@@ -189,6 +233,10 @@ def user_profile(request):
         'has_seen_welcome': profile.has_seen_welcome,
     })
 
+
+# ------------------------------------------
+# CHANGE PASSWORD
+# ------------------------------------------
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
@@ -231,3 +279,18 @@ def change_password(request):
     return Response({
         'message': 'Your password has been changed successfully.'
     }, status=status.HTTP_200_OK)
+
+
+# ------------------------------------------
+# LIFESYNC INTELLIGENCE ENGINE
+# ------------------------------------------
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def user_intelligence(request):
+    report = build_intelligence(request.user)
+
+    return Response(
+        report,
+        status=status.HTTP_200_OK
+    )

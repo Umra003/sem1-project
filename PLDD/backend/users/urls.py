@@ -1,9 +1,11 @@
+
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
 from .views import (
     register_user,
     user_profile,
+    user_intelligence,
     change_password,
     TaskViewSet,
     GoalViewSet,
@@ -28,6 +30,7 @@ router.register('push-subscriptions', PushSubscriptionViewSet, basename='push-su
 
 urlpatterns = [
     path('me/', user_profile, name='user-profile'),
+    path('intelligence/', user_intelligence, name='user-intelligence'),
     path('change-password/', change_password, name='change-password'),
     path('', include(router.urls)),
     path('register/', register_user, name='register'),
