@@ -1,10 +1,10 @@
-
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
 from .views import (
     register_user,
     user_profile,
+    change_password,
     TaskViewSet,
     GoalViewSet,
     ExpenseViewSet,
@@ -15,7 +15,6 @@ from .views import (
     PushSubscriptionViewSet,
 )
 
-
 router = DefaultRouter()
 
 router.register('tasks', TaskViewSet, basename='task')
@@ -25,15 +24,11 @@ router.register('study-sessions', StudySessionViewSet, basename='study-session')
 router.register('notes', NoteViewSet, basename='note')
 router.register('events', EventViewSet, basename='event')
 router.register('reminders', ReminderViewSet, basename='reminder')
-router.register(
-    'push-subscriptions',
-    PushSubscriptionViewSet,
-    basename='push-subscription'
-)
-
+router.register('push-subscriptions', PushSubscriptionViewSet, basename='push-subscription')
 
 urlpatterns = [
-    path('me/', user_profile),
+    path('me/', user_profile, name='user-profile'),
+    path('change-password/', change_password, name='change-password'),
     path('', include(router.urls)),
-    path('register/', register_user),
+    path('register/', register_user, name='register'),
 ]

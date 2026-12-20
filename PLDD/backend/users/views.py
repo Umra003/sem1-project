@@ -1,10 +1,14 @@
 
+from django.contrib.auth import password_validation
+from django.core.exceptions import ValidationError as DjangoValidationError
+
 from rest_framework import viewsets, status
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from .models import (
+    UserProfile,
     Task,
     Goal,
     Expense,
@@ -39,9 +43,12 @@ def register_user(request):
         return Response({
             'message': 'Account created successfully.',
             'username': user.username
-        }, status=201)
+        }, status=status.HTTP_201_CREATED)
 
-    return Response(serializer.errors, status=400)
+    return Response(
+        serializer.errors,
+        status=status.HTTP_400_BAD_REQUEST
+    )
 
 
 class UserOwnedViewSet(viewsets.ModelViewSet):
@@ -117,14 +124,91 @@ class PushSubscriptionViewSet(UserOwnedViewSet):
         )
 
 
-@api_view(['GET'])
+@api_view(['GET', 'PATCH'])
 @permission_classes([IsAuthenticated])
 def user_profile(request):
-    profile = getattr(request.user, 'profile', None)
+    user = request.user
+
+    if request.method == 'PATCH':
+        display_name = request.data.get('display_name')
+
+        if not isinstance(display_name, str):
+            return Response(
+                {'error': 'Please enter a valid display name.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        display_name = display_name.strip()
+
+        if not display_name:
+            return Response(
+                {'error': 'Display name cannot be empty.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if len(display_name) > 100:
+            return Response(
+                {'error': 'Display name must be 100 characters or fewer.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        profile, created = UserProfile.objects.get_or_create(
+            user=user,
+            defaults={'display_name': display_name}
+        )
+
+        if not created:
+            profile.display_name = display_name
+            profile.save()
+
+    profile = UserProfile.objects.filter(user=user).first()
 
     return Response({
-        'id': request.user.id,
-        'username': request.user.username,
-        'email': request.user.email,
+        'id': user.id,
+        'username': user.username,
+        'email': user.email,
         'display_name': profile.display_name if profile else ''
     })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def change_password(request):
+    current_password = request.data.get('current_password', '')
+    new_password = request.data.get('new_password', '')
+    confirm_password = request.data.get('confirm_password', '')
+
+    user = request.user
+
+    if not current_password or not new_password or not confirm_password:
+        return Response(
+            {'error': 'Please fill in all password fields.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    if not user.check_password(current_password):
+        return Response(
+            {'error': 'Your current password is incorrect.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    if new_password != confirm_password:
+        return Response(
+            {'error': 'The new passwords do not match.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    try:
+        password_validation.validate_password(new_password, user=user)
+    except DjangoValidationError as error:
+        return Response(
+            {'errors': error.messages},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    user.set_password(new_password)
+    user.save()
+
+    return Response({
+        'message': 'Your password has been changed successfully.'
+    }, status=status.HTTP_200_OK)
