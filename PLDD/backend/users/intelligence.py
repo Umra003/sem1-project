@@ -16,23 +16,17 @@ from .models import (
 
 
 def money(value):
-    """Convert a Decimal amount into a JSON-friendly number."""
+    """Convert Decimal values into JSON-friendly numbers."""
     return round(float(value or Decimal('0.00')), 2)
 
 
 def build_intelligence(user):
-    """
-    Analyse the logged-in user's records and generate
-    personalised alerts, insights and recommendations.
-    """
+    """Generate personalised insights from the logged-in user's records."""
 
     today = timezone.localdate()
     three_days_later = today + timedelta(days=3)
 
-    # --------------------------------------------------
-    # 1. FETCH THE USER'S DATA
-    # --------------------------------------------------
-
+    # 1. FETCH USER DATA
     tasks = Task.objects.filter(user=user)
     goals = Goal.objects.filter(user=user)
     expenses = Expense.objects.filter(user=user)
@@ -40,82 +34,59 @@ def build_intelligence(user):
     events = Event.objects.filter(user=user)
     reminders = Reminder.objects.filter(user=user)
 
-    # --------------------------------------------------
     # 2. TASK ANALYSIS
-    # --------------------------------------------------
-
     total_tasks = tasks.count()
     completed_tasks = tasks.filter(is_completed=True).count()
     pending_tasks = tasks.filter(is_completed=False)
 
-    overdue_tasks = pending_tasks.filter(
-        due_date__lt=today
-    ).order_by('due_date')
-
+    overdue_tasks = pending_tasks.filter(due_date__lt=today)
     tasks_due_soon = pending_tasks.filter(
         due_date__gte=today,
-        due_date__lte=three_days_later
-    ).order_by('due_date')
+        due_date__lte=three_days_later,
+    )
 
     overdue_count = overdue_tasks.count()
     due_soon_count = tasks_due_soon.count()
+    pending_count = pending_tasks.count()
 
     completion_rate = (
-        round((completed_tasks / total_tasks) * 100)
+        round(completed_tasks / total_tasks * 100)
         if total_tasks else 0
     )
 
-    # Prioritise urgent tasks, then high-priority tasks.
-    priority_order = {
-        'High': 1,
-        'Medium': 2,
-        'Low': 3,
-    }
+    priority_order = {'High': 1, 'Medium': 2, 'Low': 3}
 
-    recommended_tasks = list(
-        pending_tasks.filter(due_date__isnull=False)
-        .order_by('due_date')[:20]
-    )
+    recommended_tasks = list(pending_tasks)
 
     recommended_tasks.sort(
         key=lambda task: (
-            task.due_date,
-            priority_order.get(task.priority, 4)
+            task.due_date is None,
+            task.due_date or today + timedelta(days=36500),
+            priority_order.get(task.priority, 4),
         )
     )
 
-    # --------------------------------------------------
     # 3. GOAL ANALYSIS
-    # --------------------------------------------------
-
     active_goals = goals.filter(is_completed=False)
     completed_goals = goals.filter(is_completed=True)
 
     active_goal_count = active_goals.count()
     completed_goal_count = completed_goals.count()
 
-    goal_progress = (
-        active_goals.aggregate(
-            average=Sum('progress')
-        )['average']
-        or 0
+    goal_progress_total = (
+        active_goals.aggregate(total=Sum('progress'))['total'] or 0
     )
 
     average_goal_progress = (
-        round(goal_progress / active_goal_count)
+        round(goal_progress_total / active_goal_count)
         if active_goal_count else 0
     )
 
-    overdue_goals = active_goals.filter(
+    overdue_goal_count = active_goals.filter(
         target_date__lt=today
-    )
+    ).count()
 
-    overdue_goal_count = overdue_goals.count()
-
-    # --------------------------------------------------
-    # 4. EXPENSE ANALYSIS
-    # --------------------------------------------------
-
+    # 4. EXPENSE AND INCOME ANALYSIS
     first_day_this_month = today.replace(day=1)
     last_day_previous_month = first_day_this_month - timedelta(days=1)
     first_day_previous_month = last_day_previous_month.replace(day=1)
@@ -126,32 +97,40 @@ def build_intelligence(user):
         date__lte=today,
     )
 
+    current_month_income_records = expenses.filter(
+        transaction_type='Income',
+        date__gte=first_day_this_month,
+        date__lte=today,
+    )
+
+    # Compare the same number of elapsed days in the previous month.
+    previous_comparison_end = min(
+        last_day_previous_month,
+        first_day_previous_month + timedelta(days=today.day - 1),
+    )
+
     previous_month_expenses = expenses.filter(
         transaction_type='Expense',
         date__gte=first_day_previous_month,
-        date__lte=last_day_previous_month,
+        date__lte=previous_comparison_end,
     )
 
     current_month_total = (
-        current_month_expenses.aggregate(
-            total=Sum('amount')
-        )['total'] or Decimal('0.00')
+        current_month_expenses.aggregate(total=Sum('amount'))['total']
+        or Decimal('0.00')
     )
 
     previous_month_total = (
-        previous_month_expenses.aggregate(
-            total=Sum('amount')
-        )['total'] or Decimal('0.00')
+        previous_month_expenses.aggregate(total=Sum('amount'))['total']
+        or Decimal('0.00')
     )
 
     current_month_income = (
-        expenses.filter(
-            transaction_type='Income',
-            date__gte=first_day_this_month,
-            date__lte=today,
-        ).aggregate(total=Sum('amount'))['total']
+        current_month_income_records.aggregate(total=Sum('amount'))['total']
         or Decimal('0.00')
     )
+
+    monthly_balance = current_month_income - current_month_total
 
     category_breakdown = list(
         current_month_expenses.values('category')
@@ -160,8 +139,7 @@ def build_intelligence(user):
     )
 
     highest_expense_category = (
-        category_breakdown[0]
-        if category_breakdown else None
+        category_breakdown[0] if category_breakdown else None
     )
 
     expense_change_percent = None
@@ -172,13 +150,10 @@ def build_intelligence(user):
                 (current_month_total - previous_month_total)
                 / previous_month_total * 100
             ),
-            1
+            1,
         )
 
-    # --------------------------------------------------
     # 5. STUDY ANALYSIS
-    # --------------------------------------------------
-
     week_start = today - timedelta(days=6)
     previous_week_start = today - timedelta(days=13)
     previous_week_end = today - timedelta(days=7)
@@ -194,15 +169,24 @@ def build_intelligence(user):
     )
 
     current_week_minutes = (
-        current_week_sessions.aggregate(
-            total=Sum('duration_minutes')
-        )['total'] or 0
+        current_week_sessions.aggregate(total=Sum('duration_minutes'))['total']
+        or 0
     )
 
     previous_week_minutes = (
-        previous_week_sessions.aggregate(
-            total=Sum('duration_minutes')
-        )['total'] or 0
+        previous_week_sessions.aggregate(total=Sum('duration_minutes'))['total']
+        or 0
+    )
+
+    study_days = current_week_sessions.values(
+        'study_date'
+    ).distinct().count()
+
+    study_session_count = current_week_sessions.count()
+
+    average_session_minutes = (
+        round(current_week_minutes / study_session_count)
+        if study_session_count else 0
     )
 
     subject_breakdown = list(
@@ -214,6 +198,10 @@ def build_intelligence(user):
         .order_by('-total_minutes')
     )
 
+    top_study_subject = (
+        subject_breakdown[0] if subject_breakdown else None
+    )
+
     study_change_percent = None
 
     if previous_week_minutes > 0:
@@ -222,27 +210,19 @@ def build_intelligence(user):
                 (current_week_minutes - previous_week_minutes)
                 / previous_week_minutes
             ) * 100,
-            1
+            1,
         )
 
-    # --------------------------------------------------
     # 6. EVENT ANALYSIS
-    # --------------------------------------------------
-
     upcoming_events = events.filter(
         event_date__gte=today,
         event_date__lte=three_days_later,
-    ).order_by('event_date', 'event_time')
+    )
 
     upcoming_event_count = upcoming_events.count()
 
-    # --------------------------------------------------
     # 7. REMINDER ANALYSIS
-    # --------------------------------------------------
-
-    pending_reminders = reminders.filter(
-        is_completed=False
-    )
+    pending_reminders = reminders.filter(is_completed=False)
 
     overdue_reminders = pending_reminders.filter(
         reminder_date__lt=today
@@ -255,10 +235,7 @@ def build_intelligence(user):
     overdue_reminder_count = overdue_reminders.count()
     reminders_today_count = reminders_today.count()
 
-    # --------------------------------------------------
-    # 8. GENERATE ALERTS
-    # --------------------------------------------------
-
+    # 8. ALERTS
     alerts = []
 
     if overdue_count:
@@ -267,8 +244,8 @@ def build_intelligence(user):
             'severity': 'high',
             'title': 'Overdue tasks',
             'message': (
-                f'You have {overdue_count} unfinished '
-                f'task(s) past their deadline.'
+                f'You have {overdue_count} unfinished task(s) '
+                'past their deadline.'
             ),
             'count': overdue_count,
         })
@@ -279,8 +256,8 @@ def build_intelligence(user):
             'severity': 'medium',
             'title': 'Upcoming deadlines',
             'message': (
-                f'{due_soon_count} task(s) are due '
-                'within the next three days.'
+                f'{due_soon_count} task(s) are due within '
+                'the next three days.'
             ),
             'count': due_soon_count,
         })
@@ -303,30 +280,25 @@ def build_intelligence(user):
             'severity': 'high',
             'title': 'Missed reminders',
             'message': (
-                f'You have {overdue_reminder_count} '
-                'unfinished reminder(s) from previous days.'
+                f'You have {overdue_reminder_count} unfinished '
+                'reminder(s) from previous days.'
             ),
             'count': overdue_reminder_count,
         })
 
-    if current_month_total > 0 and previous_month_total > 0:
-        if current_month_total > previous_month_total:
-            alerts.append({
-                'type': 'expense',
-                'severity': 'medium',
-                'title': 'Spending has increased',
-                'message': (
-                    f'Your recorded expenses this month are '
-                    f'{expense_change_percent}% higher than '
-                    'the previous month.'
-                ),
-                'change_percent': expense_change_percent,
-            })
+    if expense_change_percent is not None and expense_change_percent > 0:
+        alerts.append({
+            'type': 'expense',
+            'severity': 'medium',
+            'title': 'Spending has increased',
+            'message': (
+                f'Your spending is {expense_change_percent}% higher '
+                'than the equivalent period last month.'
+            ),
+            'change_percent': expense_change_percent,
+        })
 
-    # --------------------------------------------------
-    # 9. GENERATE PERSONAL INSIGHTS
-    # --------------------------------------------------
-
+    # 9. INSIGHTS
     insights = []
 
     if total_tasks:
@@ -334,7 +306,7 @@ def build_intelligence(user):
             'type': 'productivity',
             'title': 'Task completion',
             'message': (
-                f'You have completed {completed_tasks} out of '
+                f'You completed {completed_tasks} out of '
                 f'{total_tasks} recorded tasks.'
             ),
             'value': completion_rate,
@@ -354,43 +326,73 @@ def build_intelligence(user):
         })
 
     if current_week_minutes:
-        study_hours = round(current_week_minutes / 60, 1)
-
         insights.append({
             'type': 'study',
             'title': 'Your learning activity',
             'message': (
-                f'You studied for {study_hours} hours '
-                'during the last seven days.'
+                f'You studied for {round(current_week_minutes / 60, 1)} '
+                'hours across the last seven days.'
             ),
-            'value': study_hours,
+            'value': round(current_week_minutes / 60, 1),
             'unit': 'hours',
+        })
+
+        insights.append({
+            'type': 'study_consistency',
+            'title': 'Study consistency',
+            'message': (
+                f'You studied on {study_days} of the last seven days '
+                f'and completed {study_session_count} study session(s).'
+            ),
+            'study_days': study_days,
+            'sessions': study_session_count,
+        })
+
+        insights.append({
+            'type': 'study_duration',
+            'title': 'Average study session',
+            'message': (
+                f'Your average recorded study session lasted '
+                f'{average_session_minutes} minutes.'
+            ),
+            'value': average_session_minutes,
+            'unit': 'minutes',
         })
 
     if study_change_percent is not None:
         if study_change_percent > 0:
-            message = (
-                f'Your study time increased by '
-                f'{study_change_percent}% compared '
-                'with the previous seven days.'
+            trend_message = (
+                f'Your study time increased by {study_change_percent}% '
+                'compared with the previous seven days.'
             )
         elif study_change_percent < 0:
-            message = (
-                f'Your study time decreased by '
-                f'{abs(study_change_percent)}% compared '
-                'with the previous seven days.'
+            trend_message = (
+                f'Your study time decreased by {abs(study_change_percent)}% '
+                'compared with the previous seven days.'
             )
         else:
-            message = (
-                'Your study time remained the same '
-                'as the previous seven days.'
+            trend_message = (
+                'Your study time remained the same as the previous '
+                'seven days.'
             )
 
         insights.append({
             'type': 'study_trend',
-            'title': 'Study consistency',
-            'message': message,
+            'title': 'Study time trend',
+            'message': trend_message,
             'change_percent': study_change_percent,
+        })
+
+    if top_study_subject:
+        insights.append({
+            'type': 'study_subject',
+            'title': 'Most studied subject',
+            'message': (
+                f'{top_study_subject["subject"]} was your most studied '
+                'subject during the last seven days.'
+            ),
+            'subject': top_study_subject['subject'],
+            'minutes': top_study_subject['total_minutes'],
         })
 
     if highest_expense_category:
@@ -398,18 +400,28 @@ def build_intelligence(user):
             'type': 'finance',
             'title': 'Highest spending category',
             'message': (
-                f'{highest_expense_category["category"]} '
-                'is your highest recorded expense category '
-                'this month.'
+                f'{highest_expense_category["category"]} is your '
+                'highest recorded expense category this month.'
             ),
             'category': highest_expense_category['category'],
             'amount': money(highest_expense_category['total']),
         })
 
-    # --------------------------------------------------
-    # 10. GENERATE RECOMMENDATIONS
-    # --------------------------------------------------
+    if current_month_income or current_month_total:
+        insights.append({
+            'type': 'finance_balance',
+            'title': 'Monthly cash flow',
+            'message': (
+                f'Your recorded income is ₹{money(current_month_income):,.2f} '
+                f'and spending is ₹{money(current_month_total):,.2f}. '
+                f'Your balance is ₹{money(monthly_balance):,.2f}.'
+            ),
+            'income': money(current_month_income),
+            'expenses': money(current_month_total),
+            'balance': money(monthly_balance),
+        })
 
+    # 10. RECOMMENDATIONS
     recommendations = []
 
     if overdue_count:
@@ -417,30 +429,39 @@ def build_intelligence(user):
             'type': 'task',
             'title': 'Clear overdue tasks',
             'message': (
-                'Review your overdue tasks and complete '
-                'the most important one first.'
+                'Review your overdue tasks and start with the '
+                'most urgent one.'
             ),
             'action': 'tasks',
         })
-
     elif due_soon_count:
         recommendations.append({
             'type': 'task',
             'title': 'Prepare for upcoming deadlines',
             'message': (
-                'Start working on a task due within '
-                'the next three days.'
+                'Start working on a task due within the next '
+                'three days.'
             ),
             'action': 'tasks',
         })
 
-    if active_goal_count and average_goal_progress < 100:
+    if overdue_goal_count:
+        recommendations.append({
+            'type': 'goal',
+            'title': 'Review an overdue goal',
+            'message': (
+                'Update its target date or decide on a smaller '
+                'next step.'
+            ),
+            'action': 'goals',
+        })
+    elif active_goal_count and average_goal_progress < 100:
         recommendations.append({
             'type': 'goal',
             'title': 'Make progress on a goal',
             'message': (
-                'Choose one active goal and take a small '
-                'step towards completing it today.'
+                'Choose one active goal and complete a small '
+                'step towards it today.'
             ),
             'action': 'goals',
         })
@@ -448,10 +469,10 @@ def build_intelligence(user):
     if current_week_minutes < 300:
         recommendations.append({
             'type': 'study',
-            'title': 'Make time for learning',
+            'title': 'Build your study routine',
             'message': (
-                'Try scheduling a focused 30-minute '
-                'study session today.'
+                'Consider scheduling a focused 30-minute '
+                'study session.'
             ),
             'action': 'study',
         })
@@ -461,8 +482,8 @@ def build_intelligence(user):
             'type': 'reminder',
             'title': 'Review your reminders',
             'message': (
-                'Check your pending reminders and '
-                'complete the ones that need attention.'
+                'Check your pending reminders and complete '
+                'the ones that need attention.'
             ),
             'action': 'reminders',
         })
@@ -478,10 +499,7 @@ def build_intelligence(user):
             'action': 'dashboard',
         })
 
-    # --------------------------------------------------
-    # 11. CREATE A DAILY BRIEFING
-    # --------------------------------------------------
-
+    # 11. DAILY BRIEFING
     briefing_parts = []
 
     if overdue_count:
@@ -496,13 +514,18 @@ def build_intelligence(user):
 
     if current_week_minutes:
         briefing_parts.append(
-            f'{round(current_week_minutes / 60, 1)} study '
-            'hours recorded this week'
+            f'{round(current_week_minutes / 60, 1)} study hours '
+            'recorded in the last seven days'
         )
 
     if upcoming_event_count:
         briefing_parts.append(
             f'{upcoming_event_count} upcoming event(s)'
+        )
+
+    if overdue_reminder_count:
+        briefing_parts.append(
+            f'{overdue_reminder_count} overdue reminder(s)'
         )
 
     if briefing_parts:
@@ -513,23 +536,20 @@ def build_intelligence(user):
         )
     else:
         daily_briefing = (
-            'Your dashboard is ready. Start by adding '
-            'a task, setting a goal or planning a study session.'
+            'Your dashboard is ready. Add a task, set a goal '
+            'or plan a study session to begin building your '
+            'personal activity insights.'
         )
 
-    # --------------------------------------------------
-    # 12. RETURN THE INTELLIGENCE REPORT
-    # --------------------------------------------------
-
+    # 12. RETURN REPORT
     return {
         'generated_at': timezone.now().isoformat(),
-
         'daily_briefing': daily_briefing,
 
         'summary': {
             'total_tasks': total_tasks,
             'completed_tasks': completed_tasks,
-            'pending_tasks': pending_tasks.count(),
+            'pending_tasks': pending_count,
             'overdue_tasks': overdue_count,
             'tasks_due_soon': due_soon_count,
             'task_completion_rate': completion_rate,
@@ -541,10 +561,17 @@ def build_intelligence(user):
 
             'current_month_expenses': money(current_month_total),
             'current_month_income': money(current_month_income),
+            'monthly_balance': money(monthly_balance),
             'previous_month_expenses': money(previous_month_total),
+            'expense_change_percent': expense_change_percent,
 
             'current_week_study_minutes': current_week_minutes,
+            'weekly_study_minutes': current_week_minutes,
             'previous_week_study_minutes': previous_week_minutes,
+            'study_days_last_7_days': study_days,
+            'study_sessions_last_7_days': study_session_count,
+            'average_study_session_minutes': average_session_minutes,
+            'study_change_percent': study_change_percent,
 
             'upcoming_events': upcoming_event_count,
             'overdue_reminders': overdue_reminder_count,
@@ -577,7 +604,10 @@ def build_intelligence(user):
                 'id': task.id,
                 'title': task.title,
                 'priority': task.priority,
-                'due_date': task.due_date.isoformat(),
+                'due_date': (
+                    task.due_date.isoformat()
+                    if task.due_date else None
+                ),
             }
             for task in recommended_tasks[:5]
         ],
