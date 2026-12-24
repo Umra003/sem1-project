@@ -8,31 +8,48 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
-
-import IntelligencePanel from './IntelligencePanel';
 
 const API_URL = 'http://127.0.0.1:8000/api/users/';
 
-const COLORS = {
-  background: '#10111B',
-  sidebar: '#151622',
-  card: '#1C1D2B',
-  cardLight: '#25263A',
-  border: '#303044',
-  primary: '#A78BFA',
-  primarySoft: '#33284D',
-  text: '#F4F1FA',
-  muted: '#A5A1B5',
-  green: '#65CDA2',
-  greenSoft: '#203D37',
-  orange: '#E9AD70',
-  orangeSoft: '#423326',
-  pink: '#E58DB5',
-  pinkSoft: '#412A3A',
-  blue: '#80A9F5',
-  blueSoft: '#273650',
-  cyan: '#65C9D8',
+const LIGHT = {
+  background: '#F8F7FC',
+  sidebar: '#FFFFFF',
+  card: '#FFFFFF',
+  border: '#EAE5F1',
+  primary: '#7046A5',
+  primaryLight: '#F0E9F8',
+  text: '#29233A',
+  muted: '#817A8D',
+  green: '#319B72',
+  greenLight: '#E8F5EF',
+  orange: '#D18A45',
+  orangeLight: '#FBF1E6',
+  pink: '#C66D98',
+  pinkLight: '#F8EAF1',
+  blue: '#6489CE',
+  blueLight: '#EAF0FB',
+};
+
+const DARK = {
+  ...LIGHT,
+  background: '#151321',
+  sidebar: '#1D192A',
+  card: '#211D30',
+  border: '#393148',
+  primary: '#B99AE8',
+  primaryLight: '#382B4D',
+  text: '#F5F0FA',
+  muted: '#B0A8BB',
+  green: '#70C9A3',
+  greenLight: '#243D35',
+  orange: '#E5AD76',
+  orangeLight: '#443326',
+  pink: '#E49ABC',
+  pinkLight: '#412B3A',
+  blue: '#91B0EA',
+  blueLight: '#293750',
 };
 
 const getItems = (data) => {
@@ -41,58 +58,35 @@ const getItems = (data) => {
   return [];
 };
 
-const pad = (value) => String(value).padStart(2, '0');
-
-const dateKey = (date) => {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-};
-
 const parseDate = (value) => {
   if (!value) return null;
-
-  const parsed = new Date(value);
-
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
 };
 
-const getItemDate = (item) => {
-  return (
-    item.due_date ||
-    item.event_date ||
-    item.reminder_date ||
-    item.target_date ||
-    item.study_date ||
-    item.date ||
-    item.created_at ||
-    item.start_time ||
-    item.created ||
-    null
-  );
-};
+const pad = (value) => String(value).padStart(2, '0');
 
-const isCompleted = (item) => {
-  return (
-    item.completed === true ||
-    item.is_completed === true ||
-    item.status === 'completed' ||
-    item.status === 'Completed'
-  );
-};
+const dateKey = (date) =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
-const formatCurrency = (amount) => {
-  return `₹${Number(amount || 0).toLocaleString('en-IN', {
+const isCompleted = (item) =>
+  item.completed === true ||
+  item.is_completed === true ||
+  item.status === 'completed' ||
+  item.status === 'Completed';
+
+const formatCurrency = (amount) =>
+  `₹${Number(amount || 0).toLocaleString('en-IN', {
     maximumFractionDigits: 0,
   })}`;
-};
 
 const formatDuration = (minutes) => {
   const total = Math.max(0, Math.round(Number(minutes || 0)));
   const hours = Math.floor(total / 60);
   const remaining = total % 60;
 
-  if (hours === 0) return `${remaining}m`;
-  if (remaining === 0) return `${hours}h`;
-
+  if (!hours) return `${remaining}m`;
+  if (!remaining) return `${hours}h`;
   return `${hours}h ${remaining}m`;
 };
 
@@ -108,6 +102,16 @@ const getStudyMinutes = (session) => {
   return Number(session.duration || 0);
 };
 
+const getDateLabel = (value) => {
+  const date = parseDate(value);
+  if (!date) return 'No date';
+
+  return date.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+  });
+};
+
 const getPriorityColor = (priority, theme) => {
   const value = String(priority || '').toLowerCase();
 
@@ -117,18 +121,23 @@ const getPriorityColor = (priority, theme) => {
   return theme.green;
 };
 
-const DashboardScreen = ({
+export default function DashboardScreen({
   userName,
   onLogout,
   onNavigate,
   accessToken,
-  darkMode = true,
+  darkMode = false,
   showFirstTimeWelcome = false,
   onFinishWelcome,
   welcomeSaving = false,
   welcomeError = '',
-}) => {
-  const [dashboardData, setDashboardData] = useState({
+}) {
+  const { width } = useWindowDimensions();
+
+  const theme = darkMode ? DARK : LIGHT;
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
+  const [data, setData] = useState({
     tasks: [],
     goals: [],
     expenses: [],
@@ -143,34 +152,31 @@ const DashboardScreen = ({
   const [refreshKey, setRefreshKey] = useState(0);
 
   const displayName = userName || 'there';
-  const firstName = displayName.split(' ')[0];
-
-  const theme = useMemo(() => {
-    if (darkMode) return COLORS;
-
-    return {
-      ...COLORS,
-      background: '#F5F3FA',
-      sidebar: '#FFFFFF',
-      card: '#FFFFFF',
-      cardLight: '#F0EDF7',
-      border: '#E5E0ED',
-      text: '#252137',
-      muted: '#777387',
-      primarySoft: '#EEE7FC',
-      greenSoft: '#E6F6EF',
-      orangeSoft: '#FBF0E5',
-      pinkSoft: '#F9EAF1',
-      blueSoft: '#EAF0FC',
-    };
-  }, [darkMode]);
-
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const firstName = displayName.trim().split(' ')[0];
 
   const today = new Date();
   const todayKey = dateKey(today);
 
-  const fetchDashboardData = useCallback(async () => {
+  const startToday = new Date(today);
+  startToday.setHours(0, 0, 0, 0);
+
+  const endToday = new Date(today);
+  endToday.setHours(23, 59, 59, 999);
+
+  const startWeek = new Date(startToday);
+  startWeek.setDate(startWeek.getDate() - 6);
+
+  const startMonth = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    1
+  );
+
+  const navigate = (screen) => {
+    if (onNavigate) onNavigate(screen);
+  };
+
+  const loadDashboard = useCallback(async () => {
     if (!accessToken) {
       setLoading(false);
       return;
@@ -202,22 +208,18 @@ const DashboardScreen = ({
       );
 
       if (responses.some((response) => response.status === 401)) {
-        throw new Error(
-          'Your session may have expired. Please log in again.'
-        );
+        throw new Error('Your session has expired. Please log in again.');
       }
 
       if (responses.some((response) => !response.ok)) {
-        throw new Error(
-          'Unable to load some dashboard information. Please try again.'
-        );
+        throw new Error('Unable to load dashboard data. Please try again.');
       }
 
       const results = await Promise.all(
         responses.map((response) => response.json())
       );
 
-      setDashboardData({
+      setData({
         tasks: getItems(results[0]),
         goals: getItems(results[1]),
         expenses: getItems(results[2]),
@@ -236,11 +238,11 @@ const DashboardScreen = ({
   }, [accessToken]);
 
   useEffect(() => {
-    fetchDashboardData();
-  }, [fetchDashboardData, refreshKey]);
+    loadDashboard();
+  }, [loadDashboard, refreshKey]);
 
   const refreshDashboard = () => {
-    setRefreshKey((previous) => previous + 1);
+    setRefreshKey((value) => value + 1);
   };
 
   const {
@@ -248,26 +250,9 @@ const DashboardScreen = ({
     goals,
     expenses,
     studySessions,
-    notes,
     events,
     reminders,
-  } = dashboardData;
-
-  // DATE RANGES
-
-  const startOfToday = new Date(today);
-  startOfToday.setHours(0, 0, 0, 0);
-
-  const endOfToday = new Date(today);
-  endOfToday.setHours(23, 59, 59, 999);
-
-  const nextSevenDays = new Date(startOfToday);
-  nextSevenDays.setDate(nextSevenDays.getDate() + 7);
-
-  const startOfWeek = new Date(startOfToday);
-  startOfWeek.setDate(startOfWeek.getDate() - 6);
-
-  const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+  } = data;
 
   // TASK ANALYSIS
 
@@ -275,116 +260,112 @@ const DashboardScreen = ({
   const pendingTasks = tasks.filter((task) => !isCompleted(task));
 
   const overdueTasks = pendingTasks.filter((task) => {
-    const dueDate = parseDate(task.due_date);
-    return dueDate && dueDate < startOfToday;
+    const date = parseDate(task.due_date);
+    return date && date < startToday;
   });
 
   const dueTodayTasks = pendingTasks.filter((task) => {
-    const dueDate = parseDate(task.due_date);
-    return dueDate && dateKey(dueDate) === todayKey;
+    const date = parseDate(task.due_date);
+    return date && dateKey(date) === todayKey;
   });
 
-  const taskCompletion = tasks.length
+  const completionRate = tasks.length
     ? Math.round((completedTasks.length / tasks.length) * 100)
     : 0;
 
-  // GOAL ANALYSIS
+  // STUDY ANALYSIS
 
-  const activeGoals = goals.filter((goal) => !isCompleted(goal));
-  const completedGoals = goals.filter(isCompleted);
+  const weeklySessions = studySessions.filter((session) => {
+    const date = parseDate(
+      session.study_date || session.date || session.created_at
+    );
 
-  const averageGoalProgress = activeGoals.length
-    ? Math.round(
-        activeGoals.reduce(
-          (sum, goal) => sum + Number(goal.progress || 0),
-          0
-        ) / activeGoals.length
-      )
-    : 0;
-
-  const goalsNeedingAttention = activeGoals.filter((goal) => {
-    const target = parseDate(goal.target_date);
-    return target && target < startOfToday;
+    return date && date >= startWeek && date <= endToday;
   });
 
-  // FINANCE ANALYSIS
+  const weeklyStudyMinutes = weeklySessions.reduce(
+    (sum, session) => sum + getStudyMinutes(session),
+    0
+  );
 
-  const monthlyTransactions = expenses.filter((item) => {
-    const transactionDate = parseDate(item.date || item.created_at);
-    return transactionDate && transactionDate >= startOfMonth;
+  const todaySessions = studySessions.filter((session) => {
+    const date = parseDate(
+      session.study_date || session.date || session.created_at
+    );
+
+    return date && dateKey(date) === todayKey;
   });
 
-  const monthlyIncome = monthlyTransactions.reduce((sum, item) => {
+  const todayStudyMinutes = todaySessions.reduce(
+    (sum, session) => sum + getStudyMinutes(session),
+    0
+  );
+
+  // EXPENSE ANALYSIS
+
+  const monthlyExpenses = expenses.filter((item) => {
+    const date = parseDate(item.date || item.created_at);
+    return date && date >= startMonth;
+  });
+
+  const monthlyIncome = monthlyExpenses.reduce((sum, item) => {
     const type = String(
       item.transaction_type || item.type || ''
     ).toLowerCase();
 
-    return type === 'income'
-      ? sum + Number(item.amount || 0)
-      : sum;
+    return type === 'income' ? sum + Number(item.amount || 0) : sum;
   }, 0);
 
-  const monthlySpending = monthlyTransactions.reduce((sum, item) => {
+  const monthlySpending = monthlyExpenses.reduce((sum, item) => {
     const type = String(
       item.transaction_type || item.type || 'expense'
     ).toLowerCase();
 
-    return type === 'income'
-      ? sum
-      : sum + Number(item.amount || 0);
+    return type === 'income' ? sum : sum + Number(item.amount || 0);
   }, 0);
 
   const monthlyBalance = monthlyIncome - monthlySpending;
 
-  // STUDY ANALYSIS
+  const categoryTotals = {};
 
-  const weeklyStudySessions = studySessions.filter((session) => {
-    const sessionDate = parseDate(
-      session.study_date || session.date || session.created_at
-    );
+  monthlyExpenses.forEach((item) => {
+    const type = String(
+      item.transaction_type || item.type || 'expense'
+    ).toLowerCase();
 
-    return (
-      sessionDate &&
-      sessionDate >= startOfWeek &&
-      sessionDate <= endOfToday
-    );
+    if (type === 'income') return;
+
+    const category = item.category || 'Other';
+    categoryTotals[category] =
+      (categoryTotals[category] || 0) + Number(item.amount || 0);
   });
 
-  const weeklyStudyMinutes = weeklyStudySessions.reduce(
-    (sum, session) => sum + getStudyMinutes(session),
-    0
-  );
+  const categoryColors = [
+    theme.primary,
+    theme.blue,
+    theme.green,
+    theme.orange,
+    theme.pink,
+  ];
 
-  const studyDays = new Set(
-    weeklyStudySessions
-      .map((session) =>
-        dateKey(
-          parseDate(
-            session.study_date || session.date || session.created_at
-          )
-        )
-      )
-      .filter(Boolean)
-  ).size;
+  const expenseCategories = Object.entries(categoryTotals)
+    .map(([name, amount], index) => ({
+      name,
+      amount,
+      color: categoryColors[index % categoryColors.length],
+    }))
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 5);
 
-  // TODAY'S ITEMS
+  // GOAL ANALYSIS
 
-  const todayStudySessions = studySessions.filter((session) => {
-    const sessionDate = parseDate(
-      session.study_date || session.date || session.created_at
-    );
+  const activeGoals = goals.filter((goal) => !isCompleted(goal));
 
-    return sessionDate && dateKey(sessionDate) === todayKey;
-  });
-
-  const todayStudyMinutes = todayStudySessions.reduce(
-    (sum, session) => sum + getStudyMinutes(session),
-    0
-  );
+  // EVENTS AND REMINDERS
 
   const todayEvents = events.filter((event) => {
-    const eventDate = parseDate(event.event_date || event.date);
-    return eventDate && dateKey(eventDate) === todayKey;
+    const date = parseDate(event.event_date || event.date);
+    return date && dateKey(date) === todayKey;
   });
 
   const pendingReminders = reminders.filter(
@@ -392,200 +373,121 @@ const DashboardScreen = ({
   );
 
   const todayReminders = pendingReminders.filter((reminder) => {
-    const reminderDate = parseDate(
+    const date = parseDate(
       reminder.reminder_date || reminder.date
     );
 
-    return reminderDate && dateKey(reminderDate) === todayKey;
+    return date && dateKey(date) === todayKey;
   });
 
   const overdueReminders = pendingReminders.filter((reminder) => {
-    const reminderDate = parseDate(
+    const date = parseDate(
       reminder.reminder_date || reminder.date
     );
 
-    return reminderDate && reminderDate < startOfToday;
+    return date && date < startToday;
   });
 
-  // UPCOMING TIMELINE
+  const overdueGoals = activeGoals.filter((goal) => {
+    const date = parseDate(goal.target_date);
+    return date && date < startToday;
+  });
 
-  const timelineItems = [
-    ...pendingTasks.map((task) => ({
-      id: `task-${task.id}`,
-      title: task.title || 'Untitled task',
-      subtitle: `Task · ${task.priority || 'Normal'} priority`,
-      date: parseDate(task.due_date),
-      type: 'task',
-      color: getPriorityColor(task.priority, theme),
-      screen: 'tasks',
-    })),
+  const attentionCount =
+    overdueTasks.length + overdueReminders.length + overdueGoals.length;
 
-    ...events.map((event) => ({
-      id: `event-${event.id}`,
-      title: event.title || 'Untitled event',
-      subtitle: event.location
-        ? `Event · ${event.location}`
-        : 'Calendar event',
-      date: parseDate(event.event_date || event.date),
-      type: 'event',
-      color: theme.blue,
-      screen: 'calendar',
-    })),
-
-    ...pendingReminders.map((reminder) => ({
-      id: `reminder-${reminder.id}`,
-      title: reminder.title || 'Untitled reminder',
-      subtitle: `Reminder · ${reminder.priority || 'Normal'} priority`,
-      date: parseDate(
-        reminder.reminder_date || reminder.date
-      ),
-      type: 'reminder',
-      color: theme.orange,
-      screen: 'reminders',
-    })),
-  ]
-    .filter((item) => {
-      return (
-        item.date &&
-        item.date >= startOfToday &&
-        item.date < nextSevenDays
-      );
-    })
-    .sort((a, b) => a.date - b.date)
-    .slice(0, 6);
-
-  // WEEKLY ACTIVITY
+  // WEEKLY PRODUCTIVITY
 
   const weeklyActivity = Array.from({ length: 7 }, (_, index) => {
-    const day = new Date(startOfWeek);
-    day.setDate(startOfWeek.getDate() + index);
+    const date = new Date(startWeek);
+    date.setDate(date.getDate() + index);
 
-    const key = dateKey(day);
+    const key = dateKey(date);
 
-    const studyCount = studySessions.filter((session) => {
-      const sessionDate = parseDate(
-        session.study_date || session.date || session.created_at
-      );
+    const studyMinutes = studySessions
+      .filter((session) => {
+        const sessionDate = parseDate(
+          session.study_date || session.date || session.created_at
+        );
 
-      return sessionDate && dateKey(sessionDate) === key;
-    }).length;
+        return sessionDate && dateKey(sessionDate) === key;
+      })
+      .reduce((sum, session) => sum + getStudyMinutes(session), 0);
 
     const completedCount = completedTasks.filter((task) => {
       const taskDate = parseDate(task.updated_at || task.created_at);
       return taskDate && dateKey(taskDate) === key;
     }).length;
 
-    const expenseCount = expenses.filter((item) => {
-      const expenseDate = parseDate(item.date || item.created_at);
-      return expenseDate && dateKey(expenseDate) === key;
-    }).length;
-
-    const activityCount = studyCount + completedCount + expenseCount;
-
     return {
-      date: day,
-      label: day.toLocaleDateString('en-US', { weekday: 'short' }),
-      count: activityCount,
+      label: date.toLocaleDateString('en-US', { weekday: 'short' }),
+      study: studyMinutes,
+      tasks: completedCount,
       isToday: key === todayKey,
     };
   });
 
-  const maximumActivity = Math.max(
-    ...weeklyActivity.map((day) => day.count),
+  const maxStudy = Math.max(
+    ...weeklyActivity.map((day) => day.study),
+    60
+  );
+
+  const maxTasks = Math.max(
+    ...weeklyActivity.map((day) => day.tasks),
     1
   );
 
-  // RECENT ACTIVITY
+  // DASHBOARD LISTS
 
-  const recentActivity = [
-    ...tasks.map((item) => ({
-      id: `task-${item.id}`,
-      title: item.title || 'Task',
-      subtitle: isCompleted(item) ? 'Task completed' : 'Task added',
-      date: parseDate(item.updated_at || item.created_at),
-      icon: '✓',
-      color: theme.green,
-      screen: 'tasks',
-    })),
+  const upcomingTasks = pendingTasks
+    .filter((task) => {
+      const date = parseDate(task.due_date);
+      return date && date >= startToday;
+    })
+    .sort((a, b) => new Date(a.due_date) - new Date(b.due_date))
+    .slice(0, 3);
 
-    ...notes.map((item) => ({
-      id: `note-${item.id}`,
-      title: item.title || 'Untitled note',
-      subtitle: 'Note',
-      date: parseDate(item.updated_at || item.created_at),
-      icon: '✎',
-      color: theme.pink,
-      screen: 'notes',
-    })),
+  const recentSessions = [...studySessions]
+    .sort((a, b) => {
+      const dateA = parseDate(
+        a.study_date || a.created_at || a.date
+      ) || new Date(0);
 
-    ...expenses.map((item) => ({
-      id: `expense-${item.id}`,
-      title: item.title || item.category || 'Transaction',
-      subtitle: `${String(
-        item.transaction_type || item.type || 'Expense'
-      )} · ${formatCurrency(item.amount)}`,
-      date: parseDate(item.date || item.created_at),
-      icon: '₹',
-      color: theme.orange,
-      screen: 'expenses',
-    })),
+      const dateB = parseDate(
+        b.study_date || b.created_at || b.date
+      ) || new Date(0);
 
-    ...studySessions.map((item) => ({
-      id: `study-${item.id}`,
-      title: item.subject || 'Study session',
-      subtitle: `Study · ${formatDuration(getStudyMinutes(item))}`,
-      date: parseDate(
-        item.study_date || item.created_at || item.date
-      ),
-      icon: '◷',
-      color: theme.blue,
-      screen: 'study',
-    })),
-  ]
-    .filter((item) => item.date)
-    .sort((a, b) => b.date - a.date)
-    .slice(0, 4);
+      return dateB - dateA;
+    })
+    .slice(0, 3);
 
-  // DAILY PULSE
+  const upcomingEvents = events
+    .filter((event) => {
+      const date = parseDate(event.event_date || event.date);
+      return date && date >= startToday;
+    })
+    .sort((a, b) =>
+      new Date(a.event_date || a.date) -
+      new Date(b.event_date || b.date)
+    )
+    .slice(0, 3);
 
-  const attentionCount =
-    overdueTasks.length +
-    overdueReminders.length +
-    goalsNeedingAttention.length;
+  const visibleReminders = pendingReminders
+    .filter((reminder) => {
+      const date = parseDate(
+        reminder.reminder_date || reminder.date
+      );
 
-  const dailyPulseItems = [
-    {
-      label: 'Tasks due today',
-      value: dueTodayTasks.length,
-      icon: '✓',
-      color: theme.primary,
-      screen: 'tasks',
-    },
-    {
-      label: 'Events today',
-      value: todayEvents.length,
-      icon: '▦',
-      color: theme.blue,
-      screen: 'calendar',
-    },
-    {
-      label: 'Reminders today',
-      value: todayReminders.length,
-      icon: '◷',
-      color: theme.orange,
-      screen: 'reminders',
-    },
-    {
-      label: 'Study today',
-      value: formatDuration(todayStudyMinutes),
-      icon: '✦',
-      color: theme.green,
-      screen: 'study',
-    },
-  ];
+      return date && date >= startToday;
+    })
+    .sort((a, b) =>
+      new Date(a.reminder_date || a.date) -
+      new Date(b.reminder_date || b.date)
+    )
+    .slice(0, 3);
 
   const menuItems = [
-    { label: 'Dashboard', icon: '◫', screen: 'dashboard' },
+    { label: 'Dashboard', icon: '▦', screen: 'dashboard' },
     { label: 'Tasks', icon: '✓', screen: 'tasks' },
     { label: 'Study Tracker', icon: '◷', screen: 'study' },
     { label: 'Expenses', icon: '₹', screen: 'expenses' },
@@ -596,20 +498,70 @@ const DashboardScreen = ({
     { label: 'Settings', icon: '⚙', screen: 'settings' },
   ];
 
-  const quickActions = [
-    { label: 'New task', icon: '+', screen: 'tasks', color: theme.primary },
-    { label: 'Study session', icon: '◷', screen: 'study', color: theme.blue },
-    { label: 'Record expense', icon: '₹', screen: 'expenses', color: theme.orange },
-    { label: 'Write note', icon: '✎', screen: 'notes', color: theme.pink },
-  ];
+  const isCompact = width < 900;
+  const isMobile = width < 650;
 
-  const handleNavigate = (screen) => {
-    if (onNavigate) onNavigate(screen);
-  };
+  // FIRST-TIME WELCOME
 
-  // SMALL REUSABLE DISPLAY COMPONENTS
+  if (showFirstTimeWelcome) {
+    return (
+      <View style={styles.welcomeScreen}>
+        <View style={styles.welcomeCard}>
+          <View style={styles.welcomeLogo}>
+            <Text style={styles.welcomeLogoText}>✦</Text>
+          </View>
 
-  const SectionHeading = ({ title, subtitle, action, onAction }) => (
+          <Text style={styles.welcomeEyebrow}>
+            YOUR JOURNEY STARTS HERE
+          </Text>
+
+          <Text style={styles.welcomeTitle}>
+            Welcome to LifeSync, {firstName}!
+          </Text>
+
+          <Text style={styles.welcomeDescription}>
+            Your personal space to organise everyday life. Bring your
+            tasks, studies, finances, goals, notes and events together.
+          </Text>
+
+          {[
+            'Plan your everyday tasks',
+            'Track your learning progress',
+            'Manage your expenses',
+            'Build goals and healthy habits',
+            'Keep notes, events and reminders organised',
+          ].map((feature) => (
+            <View key={feature} style={styles.welcomeFeature}>
+              <Text style={styles.welcomeCheck}>✓</Text>
+              <Text style={styles.welcomeFeatureText}>{feature}</Text>
+            </View>
+          ))}
+
+          {welcomeError ? (
+            <Text style={styles.errorText}>{welcomeError}</Text>
+          ) : null}
+
+          <TouchableOpacity
+            style={styles.primaryButton}
+            onPress={onFinishWelcome}
+            disabled={welcomeSaving}
+          >
+            {welcomeSaving ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.primaryButtonText}>
+                Let's get started →
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  // REUSABLE COMPONENTS
+
+  const SectionHeading = ({ title, subtitle }) => (
     <View style={styles.sectionHeading}>
       <View style={{ flex: 1 }}>
         <Text style={styles.sectionTitle}>{title}</Text>
@@ -617,163 +569,124 @@ const DashboardScreen = ({
           <Text style={styles.sectionSubtitle}>{subtitle}</Text>
         ) : null}
       </View>
-
-      {action ? (
-        <TouchableOpacity onPress={onAction}>
-          <Text style={styles.sectionAction}>{action}</Text>
-        </TouchableOpacity>
-      ) : null}
     </View>
   );
 
-  const DomainCard = ({
+  const SummaryCard = ({
     title,
-    subtitle,
     value,
     detail,
     icon,
     color,
-    progress,
-    screen,
+    lightColor,
+  }) => (
+    <View style={styles.summaryCard}>
+      <View style={[styles.summaryIcon, { backgroundColor: lightColor }]}>
+        <Text style={[styles.summaryIconText, { color }]}>{icon}</Text>
+      </View>
+
+      <Text style={styles.summaryLabel}>{title}</Text>
+
+      <Text style={styles.summaryValue} numberOfLines={1}>
+        {value}
+      </Text>
+
+      <Text style={styles.summaryDetail}>{detail}</Text>
+    </View>
+  );
+
+  const DataRow = ({
+    icon,
+    title,
+    subtitle,
+    right,
+    color,
+    onPress,
   }) => (
     <TouchableOpacity
-      style={styles.domainCard}
-      activeOpacity={0.8}
-      onPress={() => handleNavigate(screen)}
+      style={styles.dataRow}
+      onPress={onPress}
+      activeOpacity={onPress ? 0.7 : 1}
+      disabled={!onPress}
     >
-      <View style={styles.domainTop}>
-        <View
-          style={[
-            styles.domainIcon,
-            { backgroundColor: `${color}20` },
-          ]}
-        >
-          <Text style={[styles.domainIconText, { color }]}>{icon}</Text>
-        </View>
-
-        <Text style={styles.domainArrow}>↗</Text>
+      <View style={[styles.rowIcon, { backgroundColor: `${color}20` }]}>
+        <Text style={[styles.rowIconText, { color }]}>{icon}</Text>
       </View>
 
-      <Text style={styles.domainTitle}>{title}</Text>
-      <Text style={styles.domainValue}>{value}</Text>
-      <Text style={styles.domainDetail}>{detail}</Text>
-
-      <View style={styles.domainTrack}>
-        <View
-          style={[
-            styles.domainFill,
-            {
-              width: `${Math.max(0, Math.min(progress || 0, 100))}%`,
-              backgroundColor: color,
-            },
-          ]}
-        />
+      <View style={styles.rowContent}>
+        <Text style={styles.rowTitle} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text style={styles.rowSubtitle} numberOfLines={1}>
+          {subtitle}
+        </Text>
       </View>
 
-      <Text style={styles.domainSubtitle}>{subtitle}</Text>
+      {right ? <Text style={styles.rowRight}>{right}</Text> : null}
     </TouchableOpacity>
   );
 
-  // FIRST-TIME WELCOME SCREEN
+  const EmptyMessage = ({ message }) => (
+    <View style={styles.emptyMessage}>
+      <Text style={styles.emptyMessageText}>{message}</Text>
+    </View>
+  );
 
-  if (showFirstTimeWelcome) {
-    return (
-      <View style={styles.firstWelcomeContainer}>
-        <View style={styles.firstWelcomeCard}>
-          <View style={styles.firstWelcomeIconBox}>
-            <Text style={styles.firstWelcomeSparkle}>✦</Text>
-          </View>
-
-          <Text style={styles.firstWelcomeEyebrow}>
-            YOUR JOURNEY STARTS HERE
-          </Text>
-
-          <Text style={styles.firstWelcomeTitle}>
-            Welcome to LifeSync, {firstName}!
-          </Text>
-
-          <Text style={styles.firstWelcomeDescription}>
-            Your personal space to organise everyday life. Bring your
-            tasks, studies, finances, goals, notes and events together.
-          </Text>
-
-          <View style={styles.firstWelcomeFeatures}>
-            {[
-              'Plan your everyday tasks',
-              'Track your learning progress',
-              'Manage your expenses',
-              'Build goals and healthy habits',
-              'Keep notes, events and reminders organised',
-            ].map((feature) => (
-              <View style={styles.firstWelcomeFeatureRow} key={feature}>
-                <Text style={styles.firstWelcomeFeatureIcon}>✓</Text>
-                <Text style={styles.firstWelcomeFeature}>{feature}</Text>
-              </View>
-            ))}
-          </View>
-
-          <Text style={styles.firstWelcomeQuote}>
-            "You don't have to do everything today. Just take the first step."
-          </Text>
-
-          {welcomeError ? (
-            <Text style={styles.firstWelcomeError}>{welcomeError}</Text>
+  const Panel = ({
+    title,
+    subtitle,
+    action,
+    onAction,
+    children,
+  }) => (
+    <View style={styles.panel}>
+      <View style={styles.panelHeader}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.panelTitle}>{title}</Text>
+          {subtitle ? (
+            <Text style={styles.panelSubtitle}>{subtitle}</Text>
           ) : null}
-
-          <TouchableOpacity
-            style={[
-              styles.firstWelcomeButton,
-              welcomeSaving && { opacity: 0.6 },
-            ]}
-            onPress={onFinishWelcome}
-            disabled={welcomeSaving}
-            activeOpacity={0.8}
-          >
-            {welcomeSaving ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <>
-                <Text style={styles.firstWelcomeButtonText}>
-                  Let's get started
-                </Text>
-                <Text style={styles.firstWelcomeButtonArrow}>→</Text>
-              </>
-            )}
-          </TouchableOpacity>
-
-          <Text style={styles.firstWelcomeFooter}>
-            YOUR SPACE. YOUR PACE. YOUR PROGRESS.
-          </Text>
         </View>
+
+        {action ? (
+          <TouchableOpacity onPress={onAction}>
+            <Text style={styles.sectionAction}>{action}</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
-    );
-  }
+
+      {children}
+    </View>
+  );
 
   // MAIN DASHBOARD
 
   return (
-    <View style={styles.appContainer}>
+    <View style={styles.app}>
       {/* SIDEBAR */}
 
-      <View style={styles.sidebar}>
-        <View style={styles.brandContainer}>
+      <View style={[styles.sidebar, isMobile && styles.mobileSidebar]}>
+        <View style={styles.brand}>
           <View style={styles.brandIcon}>
-            <Text style={styles.brandIconText}>L</Text>
+            <Text style={styles.brandIconText}>✦</Text>
           </View>
 
-          <View>
-            <Text style={styles.brandName}>LifeSync</Text>
-            <Text style={styles.brandCaption}>PERSONAL LIFE DASHBOARD</Text>
-          </View>
+          {!isMobile ? (
+            <View>
+              <Text style={styles.brandName}>LifeSync</Text>
+              <Text style={styles.brandCaption}>YOUR PERSONAL SPACE</Text>
+            </View>
+          ) : null}
         </View>
 
-        <Text style={styles.menuHeading}>WORKSPACE</Text>
+        {!isMobile ? (
+          <Text style={styles.menuHeading}>WORKSPACE</Text>
+        ) : null}
 
         <ScrollView
           style={styles.menuScroll}
-          contentContainerStyle={styles.menuScrollContent}
-          showsVerticalScrollIndicator
-          nestedScrollEnabled
+          contentContainerStyle={styles.menuContent}
+          showsVerticalScrollIndicator={false}
         >
           {menuItems.map((item) => {
             const active = item.screen === 'dashboard';
@@ -784,8 +697,9 @@ const DashboardScreen = ({
                 style={[
                   styles.menuItem,
                   active && styles.activeMenuItem,
+                  isMobile && styles.mobileMenuItem,
                 ]}
-                onPress={() => handleNavigate(item.screen)}
+                onPress={() => navigate(item.screen)}
                 activeOpacity={0.75}
               >
                 <Text
@@ -797,35 +711,43 @@ const DashboardScreen = ({
                   {item.icon}
                 </Text>
 
-                <Text
-                  style={[
-                    styles.menuLabel,
-                    active && styles.activeMenuText,
-                  ]}
-                >
-                  {item.label}
-                </Text>
+                {!isMobile ? (
+                  <Text
+                    style={[
+                      styles.menuLabel,
+                      active && styles.activeMenuText,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                ) : null}
 
-                {active ? <View style={styles.activeIndicator} /> : null}
+                {active && !isMobile ? (
+                  <View style={styles.activeDot} />
+                ) : null}
               </TouchableOpacity>
             );
           })}
         </ScrollView>
 
         <View style={styles.sidebarBottom}>
-          <View style={styles.sidebarProfile}>
-            <View style={styles.profileAvatar}>
-              <Text style={styles.profileInitial}>
+          <View style={styles.profileRow}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>
                 {displayName.charAt(0).toUpperCase()}
               </Text>
             </View>
 
-            <View style={styles.profileInfo}>
-              <Text style={styles.profileName} numberOfLines={1}>
-                {displayName}
-              </Text>
-              <Text style={styles.profileRole}>Personal workspace</Text>
-            </View>
+            {!isMobile ? (
+              <View style={{ flex: 1 }}>
+                <Text style={styles.profileName} numberOfLines={1}>
+                  {displayName}
+                </Text>
+                <Text style={styles.profileCaption}>
+                  Personal workspace
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           <TouchableOpacity
@@ -834,7 +756,9 @@ const DashboardScreen = ({
             activeOpacity={0.7}
           >
             <Text style={styles.logoutIcon}>↪</Text>
-            <Text style={styles.logoutText}>Log out</Text>
+            {!isMobile ? (
+              <Text style={styles.logoutText}>Log out</Text>
+            ) : null}
           </TouchableOpacity>
         </View>
       </View>
@@ -846,92 +770,118 @@ const DashboardScreen = ({
         contentContainerStyle={styles.mainContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* HEADER */}
+        {/* TOP BAR */}
 
-        <View style={styles.header}>
+        <View style={styles.topBar}>
           <View>
-            <Text style={styles.breadcrumb}>LIFESYNC / YOUR LIFE MAP</Text>
+            <Text style={styles.breadcrumb}>
+              WORKSPACE　/　DASHBOARD
+            </Text>
             <Text style={styles.pageTitle}>Your life at a glance</Text>
-            <Text style={styles.headerSubtitle}>
+            <Text style={styles.pageSubtitle}>
               One space. Everything that matters.
             </Text>
           </View>
 
-          <View style={styles.headerRight}>
+          <View style={styles.topActions}>
             <TouchableOpacity
               style={styles.refreshButton}
               onPress={refreshDashboard}
-              activeOpacity={0.75}
             >
               <Text style={styles.refreshIcon}>↻</Text>
-              <Text style={styles.refreshText}>Refresh</Text>
+              {!isCompact ? (
+                <Text style={styles.refreshText}>Refresh</Text>
+              ) : null}
             </TouchableOpacity>
 
             <View style={styles.datePill}>
               <Text style={styles.dateIcon}>▦</Text>
-              <Text style={styles.dateText}>
-                {today.toLocaleDateString('en-US', {
-                  weekday: 'short',
-                  day: 'numeric',
-                  month: 'short',
-                })}
-              </Text>
+              {!isCompact ? (
+                <Text style={styles.dateText}>
+                  {today.toLocaleDateString('en-IN', {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'short',
+                  })}
+                </Text>
+              ) : null}
             </View>
 
-            <View style={styles.headerAvatar}>
-              <Text style={styles.headerAvatarText}>
+            <View style={styles.topAvatar}>
+              <Text style={styles.topAvatarText}>
                 {displayName.charAt(0).toUpperCase()}
               </Text>
             </View>
           </View>
         </View>
 
-        {/* DAILY PULSE HERO */}
+        {/* WELCOME BANNER */}
 
         <View style={styles.hero}>
-          <View style={styles.heroMain}>
-            <View style={styles.heroEyebrowRow}>
-              <View style={styles.heroLiveDot} />
-              <Text style={styles.heroEyebrow}>YOUR DAILY PULSE</Text>
-            </View>
-
-            <Text style={styles.heroTitle}>
-              Hello, {firstName}.
+          <View style={styles.heroContent}>
+            <Text style={styles.heroEyebrow}>
+              ✦　YOUR PERSONAL WORKSPACE
             </Text>
-
+            <Text style={styles.heroTitle}>Good day, {firstName}!</Text>
             <Text style={styles.heroDescription}>
-              {attentionCount > 0
-                ? `You have ${attentionCount} item${attentionCount === 1 ? '' : 's'} that may need your attention. Let's make today count.`
-                : 'Take a look at your day, see how far you have come, and choose what matters next.'}
+              Here's what's happening in your digital life today.
             </Text>
-
-            <TouchableOpacity
-              style={styles.heroButton}
-              onPress={() => handleNavigate('tasks')}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.heroButtonText}>View my priorities</Text>
-              <Text style={styles.heroButtonArrow}>→</Text>
-            </TouchableOpacity>
           </View>
 
-          <View style={styles.heroSide}>
-            <View style={styles.heroOrbit}>
-              <View style={styles.heroOrbitInner}>
-                <Text style={styles.heroSparkle}>✦</Text>
-              </View>
-            </View>
-            <Text style={styles.heroSideCaption}>YOUR SPACE</Text>
-            <Text style={styles.heroSideTitle}>Your pace.</Text>
+          <View style={styles.heroDecoration}>
+            <Text style={styles.heroDecorationIcon}>▦</Text>
+            <Text style={styles.heroSparkle}>✦</Text>
           </View>
         </View>
 
-        {/* LOADING AND ERROR */}
+        {/* QUICK ACTIONS */}
+
+        <View style={styles.quickActionBar}>
+          <Text style={styles.quickActionHeading}>Quick actions</Text>
+
+          {[
+            { label: 'Add Task', icon: '+', screen: 'tasks' },
+            { label: 'Study', icon: '◷', screen: 'study' },
+            { label: 'Add Note', icon: '▤', screen: 'notes' },
+            { label: 'Add Expense', icon: '₹', screen: 'expenses' },
+          ].map((item, index) => (
+            <TouchableOpacity
+              key={item.screen}
+              style={[
+                styles.quickActionButton,
+                index === 0 && styles.quickActionPrimary,
+              ]}
+              onPress={() => navigate(item.screen)}
+            >
+              <Text
+                style={[
+                  styles.quickActionButtonIcon,
+                  index === 0 && styles.quickActionPrimaryText,
+                ]}
+              >
+                {item.icon}
+              </Text>
+
+              <Text
+                style={[
+                  styles.quickActionButtonText,
+                  index === 0 && styles.quickActionPrimaryText,
+                ]}
+              >
+                {item.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* LOADING / ERROR */}
 
         {loading ? (
-          <View style={styles.loadingRow}>
-            <ActivityIndicator color={theme.primary} size="small" />
-            <Text style={styles.loadingText}>Updating your life map...</Text>
+          <View style={styles.statusBox}>
+            <ActivityIndicator color={theme.primary} />
+            <Text style={styles.statusText}>
+              Loading your dashboard...
+            </Text>
           </View>
         ) : null}
 
@@ -944,76 +894,88 @@ const DashboardScreen = ({
           </View>
         ) : null}
 
-        {/* TODAY'S PULSE */}
+        {/* SUMMARY CARDS */}
 
-        <SectionHeading
-          title="Today's pulse"
-          subtitle="The things happening in your day"
-        />
+        <View style={styles.summaryGrid}>
+          <SummaryCard
+            title="Total Tasks"
+            value={tasks.length}
+            detail="Across all priorities"
+            icon="▤"
+            color={theme.primary}
+            lightColor={theme.primaryLight}
+          />
 
-        <View style={styles.pulseGrid}>
-          {dailyPulseItems.map((item) => (
-            <TouchableOpacity
-              key={item.label}
-              style={styles.pulseItem}
-              onPress={() => handleNavigate(item.screen)}
-              activeOpacity={0.8}
-            >
-              <View
-                style={[
-                  styles.pulseIcon,
-                  { backgroundColor: `${item.color}20` },
-                ]}
-              >
-                <Text style={[styles.pulseIconText, { color: item.color }]}>
-                  {item.icon}
-                </Text>
-              </View>
+          <SummaryCard
+            title="Completed Tasks"
+            value={completedTasks.length}
+            detail={`${completionRate}% completion rate`}
+            icon="✓"
+            color={theme.green}
+            lightColor={theme.greenLight}
+          />
 
-              <View style={styles.pulseTextBlock}>
-                <Text style={styles.pulseValue}>{item.value}</Text>
-                <Text style={styles.pulseLabel}>{item.label}</Text>
-              </View>
+          <SummaryCard
+            title="Study Hours"
+            value={`${(weeklyStudyMinutes / 60).toFixed(1)} h`}
+            detail="Total focused time this week"
+            icon="◷"
+            color={theme.blue}
+            lightColor={theme.blueLight}
+          />
 
-              <Text style={styles.pulseArrow}>›</Text>
-            </TouchableOpacity>
-          ))}
+          <SummaryCard
+            title="Total Expenses"
+            value={formatCurrency(monthlySpending)}
+            detail="This month's spending"
+            icon="₹"
+            color={theme.pink}
+            lightColor={theme.pinkLight}
+          />
+
+          <SummaryCard
+            title="Active Goals"
+            value={activeGoals.length}
+            detail="Working toward targets"
+            icon="◎"
+            color={theme.orange}
+            lightColor={theme.orangeLight}
+          />
         </View>
 
-        {/* ATTENTION STRIP */}
+        {/* ATTENTION NOTICE */}
 
         {attentionCount > 0 ? (
           <TouchableOpacity
             style={styles.attentionBanner}
             onPress={() =>
-              handleNavigate(
-                overdueTasks.length > 0
+              navigate(
+                overdueTasks.length
                   ? 'tasks'
-                  : overdueReminders.length > 0
+                  : overdueReminders.length
                   ? 'reminders'
                   : 'goals'
               )
             }
-            activeOpacity={0.8}
           >
             <View style={styles.attentionIcon}>
               <Text style={styles.attentionIconText}>!</Text>
             </View>
 
-            <View style={styles.attentionContent}>
+            <View style={{ flex: 1 }}>
               <Text style={styles.attentionTitle}>
                 A few things need your attention
               </Text>
-              <Text style={styles.attentionDescription}>
+              <Text style={styles.attentionSubtitle}>
                 {[
                   overdueTasks.length
-                    ? `${overdueTasks.length} overdue task${overdueTasks.length === 1 ? '' : 's'}`
+                    ? `${overdueTasks.length} overdue task(s)`
                     : null,
                   overdueReminders.length
-                    ? `${overdueReminders.length} missed reminder${overdueReminders.length === 1 ? '' : 's'}`
+                    ? `${overdueReminders.length} overdue reminder(s)`
                     : null,
-                  goalsNeedingAttention.length
-                    ? `${goalsNeedingAttention.length} goal deadline${goalsNeedingAttention.length === 1 ? '' : 's'} passed`
+                  overdueGoals.length
+                    ? `${overdueGoals.length} goal deadline(s) passed`
                     : null,
                 ]
                   .filter(Boolean)
@@ -1023,132 +985,94 @@ const DashboardScreen = ({
 
             <Text style={styles.attentionArrow}>→</Text>
           </TouchableOpacity>
-        ) : (
-          <View style={styles.clearBanner}>
-            <Text style={styles.clearBannerIcon}>✦</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.clearBannerTitle}>You're all caught up</Text>
-              <Text style={styles.clearBannerText}>
-                No overdue tasks, reminders or goal deadlines detected.
-              </Text>
-            </View>
-          </View>
-        )}
+        ) : null}
 
-        {/* LIFE DOMAINS */}
+        {/* CHARTS ROW */}
 
-        <SectionHeading
-          title="Your life map"
-          subtitle="Four important areas, one connected view"
-        />
-
-        <View style={styles.domainsGrid}>
-          <DomainCard
-            title="Productivity"
-            value={`${completedTasks.length}/${tasks.length}`}
-            detail={`${pendingTasks.length} tasks remaining`}
-            subtitle="Tasks and deadlines"
-            icon="✓"
-            color={theme.primary}
-            progress={taskCompletion}
-            screen="tasks"
-          />
-
-          <DomainCard
-            title="Learning"
-            value={formatDuration(weeklyStudyMinutes)}
-            detail={`${studyDays} active study days`}
-            subtitle="Your last 7 days"
-            icon="◷"
-            color={theme.blue}
-            progress={Math.min((weeklyStudyMinutes / 600) * 100, 100)}
-            screen="study"
-          />
-
-          <DomainCard
-            title="Personal growth"
-            value={`${averageGoalProgress}%`}
-            detail={`${activeGoals.length} active goals`}
-            subtitle="Average active goal progress"
-            icon="◎"
-            color={theme.green}
-            progress={averageGoalProgress}
-            screen="goals"
-          />
-
-          <DomainCard
-            title="Finance"
-            value={formatCurrency(monthlySpending)}
-            detail={`${formatCurrency(monthlyBalance)} net balance`}
-            subtitle="This month's spending"
-            icon="₹"
-            color={theme.orange}
-            progress={
-              monthlyIncome > 0
-                ? Math.max(
-                    0,
-                    Math.min((monthlySpending / monthlyIncome) * 100, 100)
-                  )
-                : 0
-            }
-            screen="expenses"
-          />
-        </View>
-
-        {/* WEEKLY ACTIVITY */}
-
-        <View style={styles.twoColumnSection}>
-          <View style={styles.panel}>
-            <View style={styles.panelHeading}>
-              <View>
-                <Text style={styles.panelTitle}>Your activity rhythm</Text>
-                <Text style={styles.panelSubtitle}>
-                  Activity recorded over the last 7 days
-                </Text>
+        <View
+          style={[
+            styles.chartGrid,
+            isCompact && styles.stackedGrid,
+          ]}
+        >
+          <Panel
+            title="Weekly Productivity"
+            subtitle="A look at your study time and completed tasks."
+          >
+            <View style={styles.chartLegend}>
+              <View style={styles.legendItem}>
+                <View
+                  style={[
+                    styles.legendDot,
+                    { backgroundColor: theme.primary },
+                  ]}
+                />
+                <Text style={styles.legendText}>Study hours</Text>
               </View>
 
-              <View style={styles.activityLegend}>
-                <View style={styles.legendSquare} />
-                <Text style={styles.legendText}>Activity</Text>
+              <View style={styles.legendItem}>
+                <View
+                  style={[
+                    styles.legendDot,
+                    { backgroundColor: theme.blue },
+                  ]}
+                />
+                <Text style={styles.legendText}>Completed tasks</Text>
               </View>
             </View>
 
-            <View style={styles.activityChart}>
+            <View style={styles.barChart}>
               {weeklyActivity.map((day, index) => {
-                const intensity = day.count / maximumActivity;
+                const studyHeight = Math.max(
+                  3,
+                  (day.study / maxStudy) * 105
+                );
+
+                const taskHeight = Math.max(
+                  3,
+                  (day.tasks / maxTasks) * 105
+                );
 
                 return (
-                  <View key={`${day.label}-${index}`} style={styles.activityDay}>
-                    <View
-                      style={[
-                        styles.activityHeatCell,
-                        {
-                          backgroundColor:
-                            day.count === 0
-                              ? theme.cardLight
-                              : `${theme.primary}`,
-                          opacity:
-                            day.count === 0
-                              ? 1
-                              : 0.25 + intensity * 0.75,
-                        },
-                        day.isToday && styles.todayHeatCell,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.heatCellValue,
-                          day.count > 0 && { color: '#FFFFFF' },
-                        ]}
-                      >
-                        {day.count || '·'}
-                      </Text>
+                  <View
+                    key={`${day.label}-${index}`}
+                    style={styles.barDay}
+                  >
+                    <View style={styles.barPair}>
+                      <View style={styles.barTrack}>
+                        <View
+                          style={[
+                            styles.bar,
+                            {
+                              height: day.study ? studyHeight : 3,
+                              backgroundColor: theme.primary,
+                              opacity: day.study ? 1 : 0.15,
+                            },
+                          ]}
+                        />
+                      </View>
+
+                      <View style={styles.barTrack}>
+                        <View
+                          style={[
+                            styles.bar,
+                            {
+                              height: day.tasks ? taskHeight : 3,
+                              backgroundColor: theme.blue,
+                              opacity: day.tasks ? 1 : 0.15,
+                            },
+                          ]}
+                        />
+                      </View>
                     </View>
 
                     <Text
                       style={[
-                        styles.activityDayLabel,
-                        day.isToday && { color: theme.primary },
+                        styles.barDayLabel,
+                        day.isToday && {
+                          color: theme.primary,
+                          fontWeight: '800',
+                        },
                       ]}
                     >
                       {day.label}
@@ -1157,462 +1081,376 @@ const DashboardScreen = ({
                 );
               })}
             </View>
+          </Panel>
 
-            <View style={styles.activityChartFooter}>
-              <Text style={styles.activityFooterText}>
-                Study sessions, completed tasks and expenses recorded.
-              </Text>
-            </View>
-          </View>
-
-          {/* FINANCIAL SNAPSHOT */}
-
-          <View style={styles.panel}>
-            <View style={styles.panelHeading}>
-              <View>
-                <Text style={styles.panelTitle}>Money snapshot</Text>
-                <Text style={styles.panelSubtitle}>This month so far</Text>
+          <Panel
+            title="Expense Overview"
+            subtitle="Spending by category"
+            action="Details →"
+            onAction={() => navigate('expenses')}
+          >
+            <View style={styles.expenseOverview}>
+              <View style={styles.expenseRing}>
+                <View style={styles.expenseRingInner}>
+                  <Text style={styles.expenseRingLabel}>
+                    Total expenses
+                  </Text>
+                  <Text style={styles.expenseRingValue}>
+                    {formatCurrency(monthlySpending)}
+                  </Text>
+                </View>
               </View>
 
-              <TouchableOpacity onPress={() => handleNavigate('expenses')}>
-                <Text style={styles.sectionAction}>Details →</Text>
-              </TouchableOpacity>
-            </View>
+              <View style={styles.categoryList}>
+                {expenseCategories.length ? (
+                  expenseCategories.map((item) => (
+                    <View
+                      key={item.name}
+                      style={styles.categoryRow}
+                    >
+                      <View
+                        style={[
+                          styles.categoryDot,
+                          { backgroundColor: item.color },
+                        ]}
+                      />
 
-            <View style={styles.moneyMain}>
-              <Text style={styles.moneyMainLabel}>TOTAL SPENDING</Text>
-              <Text style={styles.moneyMainValue}>
-                {formatCurrency(monthlySpending)}
-              </Text>
-            </View>
+                      <Text
+                        style={styles.categoryName}
+                        numberOfLines={1}
+                      >
+                        {item.name}
+                      </Text>
 
-            <View style={styles.moneyRows}>
-              <View style={styles.moneyRow}>
-                <View style={[styles.moneyDot, { backgroundColor: theme.green }]} />
-                <Text style={styles.moneyRowLabel}>Income</Text>
-                <Text style={[styles.moneyRowValue, { color: theme.green }]}>
-                  {formatCurrency(monthlyIncome)}
-                </Text>
-              </View>
-
-              <View style={styles.moneyRow}>
-                <View style={[styles.moneyDot, { backgroundColor: theme.orange }]} />
-                <Text style={styles.moneyRowLabel}>Spending</Text>
-                <Text style={styles.moneyRowValue}>
-                  {formatCurrency(monthlySpending)}
-                </Text>
-              </View>
-
-              <View style={styles.moneyRow}>
-                <View style={[styles.moneyDot, { backgroundColor: theme.blue }]} />
-                <Text style={styles.moneyRowLabel}>Net balance</Text>
-                <Text
-                  style={[
-                    styles.moneyRowValue,
-                    {
-                      color: monthlyBalance >= 0 ? theme.green : theme.pink,
-                    },
-                  ]}
-                >
-                  {formatCurrency(monthlyBalance)}
-                </Text>
+                      <Text style={styles.categoryAmount}>
+                        {formatCurrency(item.amount)}
+                      </Text>
+                    </View>
+                  ))
+                ) : (
+                  <EmptyMessage message="No expense categories recorded this month." />
+                )}
               </View>
             </View>
+          </Panel>
+        </View>
 
-            {monthlyTransactions.length === 0 ? (
-              <Text style={styles.moneyEmpty}>
-                No transactions recorded this month.
-              </Text>
+        {/* UPCOMING TASKS AND STUDY SESSIONS */}
+
+        <View
+          style={[
+            styles.panelGrid,
+            isCompact && styles.stackedGrid,
+          ]}
+        >
+          <Panel
+            title="Upcoming Tasks"
+            subtitle="Your next deadlines"
+            action="View all →"
+            onAction={() => navigate('tasks')}
+          >
+            {upcomingTasks.length ? (
+              upcomingTasks.map((task) => (
+                <DataRow
+                  key={task.id}
+                  icon="▤"
+                  title={task.title || 'Untitled task'}
+                  subtitle={`${getDateLabel(task.due_date)} · ${task.priority || 'Normal'} priority`}
+                  right={task.priority || 'Normal'}
+                  color={getPriorityColor(task.priority, theme)}
+                  onPress={() => navigate('tasks')}
+                />
+              ))
             ) : (
-              <Text style={styles.moneyFootnote}>
-                {monthlyTransactions.length} transaction
-                {monthlyTransactions.length === 1 ? '' : 's'} this month
-              </Text>
+              <EmptyMessage message="No upcoming tasks. Add a task to see it here." />
             )}
-          </View>
+          </Panel>
+
+          <Panel
+            title="Recent Study Sessions"
+            subtitle="Your latest learning activity"
+            action="View all →"
+            onAction={() => navigate('study')}
+          >
+            {recentSessions.length ? (
+              recentSessions.map((session) => (
+                <DataRow
+                  key={session.id}
+                  icon="◷"
+                  title={session.subject || 'Study session'}
+                  subtitle={getDateLabel(
+                    session.study_date ||
+                    session.date ||
+                    session.created_at
+                  )}
+                  right={formatDuration(getStudyMinutes(session))}
+                  color={theme.blue}
+                  onPress={() => navigate('study')}
+                />
+              ))
+            ) : (
+              <EmptyMessage message="Your study sessions will appear here." />
+            )}
+          </Panel>
         </View>
 
-        {/* TIMELINE */}
+        {/* EVENTS AND REMINDERS */}
 
-        <SectionHeading
-          title="Coming up"
-          subtitle="Your tasks, events and reminders in one timeline"
-          action="Open calendar →"
-          onAction={() => handleNavigate('calendar')}
-        />
+        <View
+          style={[
+            styles.panelGrid,
+            isCompact && styles.stackedGrid,
+          ]}
+        >
+          <Panel
+            title="Upcoming Calendar Events"
+            subtitle="What's coming up"
+            action="View all →"
+            onAction={() => navigate('calendar')}
+          >
+            {upcomingEvents.length ? (
+              upcomingEvents.map((event) => (
+                <DataRow
+                  key={event.id}
+                  icon="▦"
+                  title={event.title || 'Untitled event'}
+                  subtitle={getDateLabel(
+                    event.event_date || event.date
+                  )}
+                  color={theme.blue}
+                  onPress={() => navigate('calendar')}
+                />
+              ))
+            ) : (
+              <EmptyMessage message="No upcoming events in your calendar." />
+            )}
+          </Panel>
 
-        <View style={styles.timelinePanel}>
-          {timelineItems.length > 0 ? (
-            timelineItems.map((item, index) => (
-              <TouchableOpacity
-                key={item.id}
-                style={styles.timelineItem}
-                onPress={() => handleNavigate(item.screen)}
-                activeOpacity={0.75}
-              >
-                <View style={styles.timelineTime}>
-                  <Text style={styles.timelineDay}>
-                    {item.date.toLocaleDateString('en-US', {
-                      day: '2-digit',
-                    })}
-                  </Text>
-                  <Text style={styles.timelineMonth}>
-                    {item.date.toLocaleDateString('en-US', {
-                      month: 'short',
-                    })}
-                  </Text>
-                </View>
-
-                <View style={styles.timelineRail}>
-                  <View
-                    style={[
-                      styles.timelineDot,
-                      { backgroundColor: item.color },
-                    ]}
-                  />
-                  {index !== timelineItems.length - 1 ? (
-                    <View style={styles.timelineLine} />
-                  ) : null}
-                </View>
-
-                <View style={styles.timelineInfo}>
-                  <Text style={styles.timelineTitle} numberOfLines={1}>
-                    {item.title}
-                  </Text>
-                  <Text style={styles.timelineSubtitle}>
-                    {item.subtitle}
-                  </Text>
-                </View>
-
-                <Text style={styles.timelineArrow}>›</Text>
-              </TouchableOpacity>
-            ))
-          ) : (
-            <View style={styles.timelineEmpty}>
-              <Text style={styles.timelineEmptyIcon}>✧</Text>
-              <Text style={styles.timelineEmptyTitle}>
-                Your schedule is clear
-              </Text>
-              <Text style={styles.timelineEmptyText}>
-                Tasks with deadlines, events and reminders for the next
-                seven days will appear here.
-              </Text>
-            </View>
-          )}
+          <Panel
+            title="Pending Reminders"
+            subtitle="Things to remember"
+            action="View all →"
+            onAction={() => navigate('reminders')}
+          >
+            {visibleReminders.length ? (
+              visibleReminders.map((reminder) => (
+                <DataRow
+                  key={reminder.id}
+                  icon="♧"
+                  title={reminder.title || 'Untitled reminder'}
+                  subtitle={getDateLabel(
+                    reminder.reminder_date || reminder.date
+                  )}
+                  color={theme.orange}
+                  onPress={() => navigate('reminders')}
+                />
+              ))
+            ) : (
+              <EmptyMessage message="You have no pending upcoming reminders." />
+            )}
+          </Panel>
         </View>
 
-        {/* INTELLIGENCE */}
+        {/* TODAY'S OVERVIEW */}
 
         <SectionHeading
-          title="LifeSync Intelligence"
-          subtitle="Insights and recommendations based on your activity"
+          title="Today's Overview"
+          subtitle="A quick snapshot of today's activity"
         />
 
-        <IntelligencePanel
-          accessToken={accessToken}
-          darkMode={darkMode}
-          refreshKey={refreshKey}
-        />
-
-        {/* RECENT ACTIVITY */}
-
-        <SectionHeading
-          title="Recently in your life"
-          subtitle="A quick look at your latest updates"
-          action="View tasks →"
-          onAction={() => handleNavigate('tasks')}
-        />
-
-        <View style={styles.recentPanel}>
-          {recentActivity.length > 0 ? (
-            recentActivity.map((item, index) => (
-              <TouchableOpacity
-                key={item.id}
-                style={[
-                  styles.recentItem,
-                  index === recentActivity.length - 1 && {
-                    borderBottomWidth: 0,
-                  },
-                ]}
-                onPress={() => handleNavigate(item.screen)}
-                activeOpacity={0.75}
-              >
-                <View
-                  style={[
-                    styles.recentIcon,
-                    { backgroundColor: `${item.color}20` },
-                  ]}
-                >
-                  <Text style={[styles.recentIconText, { color: item.color }]}>
-                    {item.icon}
-                  </Text>
-                </View>
-
-                <View style={styles.recentInfo}>
-                  <Text style={styles.recentTitle} numberOfLines={1}>
-                    {item.title}
-                  </Text>
-                  <Text style={styles.recentSubtitle}>{item.subtitle}</Text>
-                </View>
-
-                <Text style={styles.recentDate}>
-                  {item.date.toLocaleDateString('en-US', {
-                    day: 'numeric',
-                    month: 'short',
-                  })}
-                </Text>
-              </TouchableOpacity>
-            ))
-          ) : (
-            <View style={styles.recentEmpty}>
-              <Text style={styles.recentEmptyIcon}>✦</Text>
-              <Text style={styles.recentEmptyTitle}>
-                Your story starts here
-              </Text>
-              <Text style={styles.recentEmptyText}>
-                Add a task, record a study session or write a note.
-                Your activity will appear here.
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {/* QUICK ACTIONS */}
-
-        <SectionHeading
-          title="Make something happen"
-          subtitle="Shortcuts to your everyday tools"
-        />
-
-        <View style={styles.quickActions}>
-          {quickActions.map((action) => (
+        <View style={styles.pulseGrid}>
+          {[
+            {
+              label: 'Tasks due today',
+              value: dueTodayTasks.length,
+              color: theme.primary,
+              screen: 'tasks',
+            },
+            {
+              label: 'Events today',
+              value: todayEvents.length,
+              color: theme.blue,
+              screen: 'calendar',
+            },
+            {
+              label: 'Reminders today',
+              value: todayReminders.length,
+              color: theme.orange,
+              screen: 'reminders',
+            },
+            {
+              label: 'Study today',
+              value: formatDuration(todayStudyMinutes),
+              color: theme.green,
+              screen: 'study',
+            },
+          ].map((item) => (
             <TouchableOpacity
-              key={action.label}
-              style={styles.quickAction}
-              onPress={() => handleNavigate(action.screen)}
-              activeOpacity={0.8}
+              key={item.label}
+              style={styles.pulseCard}
+              onPress={() => navigate(item.screen)}
             >
               <View
                 style={[
-                  styles.quickActionIcon,
-                  { backgroundColor: `${action.color}20` },
+                  styles.pulseAccent,
+                  { backgroundColor: item.color },
                 ]}
-              >
-                <Text
-                  style={[
-                    styles.quickActionIconText,
-                    { color: action.color },
-                  ]}
-                >
-                  {action.icon}
-                </Text>
-              </View>
-
-              <Text style={styles.quickActionLabel}>{action.label}</Text>
-              <Text style={styles.quickActionArrow}>→</Text>
+              />
+              <Text style={styles.pulseValue}>{item.value}</Text>
+              <Text style={styles.pulseLabel}>{item.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
-        {/* FOOTER */}
+        {/* GOAL PROGRESS AND MONTHLY FINANCE */}
 
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>
-            Your life, organised in one place.
-          </Text>
-          <Text style={styles.footerBrand}>LifeSync ✦</Text>
+        <View
+          style={[
+            styles.panelGrid,
+            isCompact && styles.stackedGrid,
+          ]}
+        >
+          <Panel
+            title="Goal Progress"
+            subtitle="Your active goals"
+            action="View all →"
+            onAction={() => navigate('goals')}
+          >
+            {activeGoals.length ? (
+              activeGoals.slice(0, 4).map((goal) => {
+                const progress = Math.max(
+                  0,
+                  Math.min(Number(goal.progress || 0), 100)
+                );
+
+                return (
+                  <View key={goal.id} style={styles.goalRow}>
+                    <View style={styles.goalRowTop}>
+                      <Text
+                        style={styles.goalName}
+                        numberOfLines={1}
+                      >
+                        {goal.title || 'Untitled goal'}
+                      </Text>
+                      <Text style={styles.goalPercent}>
+                        {progress}%
+                      </Text>
+                    </View>
+
+                    <View style={styles.goalTrack}>
+                      <View
+                        style={[
+                          styles.goalFill,
+                          { width: `${progress}%` },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                );
+              })
+            ) : (
+              <EmptyMessage message="Create a goal to start tracking your progress." />
+            )}
+          </Panel>
+
+          <Panel
+            title="Monthly Finance"
+            subtitle="Your income and spending"
+            action="Details →"
+            onAction={() => navigate('expenses')}
+          >
+            <View style={styles.financeLine}>
+              <Text style={styles.financeLabel}>Income</Text>
+              <Text
+                style={[
+                  styles.financeValue,
+                  { color: theme.green },
+                ]}
+              >
+                {formatCurrency(monthlyIncome)}
+              </Text>
+            </View>
+
+            <View style={styles.financeLine}>
+              <Text style={styles.financeLabel}>Spending</Text>
+              <Text style={styles.financeValue}>
+                {formatCurrency(monthlySpending)}
+              </Text>
+            </View>
+
+            <View style={styles.financeDivider} />
+
+            <View style={styles.financeLine}>
+              <Text style={styles.financeLabel}>Net balance</Text>
+              <Text
+                style={[
+                  styles.financeValue,
+                  {
+                    color:
+                      monthlyBalance >= 0
+                        ? theme.green
+                        : theme.pink,
+                  },
+                ]}
+              >
+                {formatCurrency(monthlyBalance)}
+              </Text>
+            </View>
+
+            <Text style={styles.financeFootnote}>
+              {monthlyExpenses.length} transaction(s) recorded this month
+            </Text>
+          </Panel>
         </View>
+
+        {/* DASHBOARD ENDS HERE — NO REPEATED SECTIONS */}
       </ScrollView>
     </View>
   );
-};
+}
 
-const createStyles = (theme) =>
-  StyleSheet.create({
-    // FIRST-TIME WELCOME
-
-    firstWelcomeContainer: {
+function createStyles(T) {
+  return StyleSheet.create({
+    app: {
       flex: 1,
+      flexDirection: 'row',
+      backgroundColor: T.background,
       minHeight: '100%',
-      backgroundColor: theme.background,
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: 25,
-    },
-
-    firstWelcomeCard: {
-      width: '100%',
-      maxWidth: 650,
-      backgroundColor: theme.card,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 25,
-      padding: 35,
-      alignItems: 'center',
-    },
-
-    firstWelcomeIconBox: {
-      width: 85,
-      height: 85,
-      borderRadius: 27,
-      backgroundColor: theme.primarySoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: 23,
-    },
-
-    firstWelcomeSparkle: {
-      color: theme.primary,
-      fontSize: 52,
-    },
-
-    firstWelcomeEyebrow: {
-      color: theme.primary,
-      fontSize: 10,
-      fontWeight: '800',
-      letterSpacing: 2,
-      marginBottom: 15,
-      textAlign: 'center',
-    },
-
-    firstWelcomeTitle: {
-      color: theme.text,
-      fontSize: 29,
-      fontWeight: '800',
-      textAlign: 'center',
-      marginBottom: 15,
-    },
-
-    firstWelcomeDescription: {
-      color: theme.muted,
-      fontSize: 13,
-      lineHeight: 23,
-      textAlign: 'center',
-      maxWidth: 500,
-    },
-
-    firstWelcomeFeatures: {
-      width: '100%',
-      backgroundColor: theme.cardLight,
-      borderRadius: 15,
-      padding: 20,
-      marginTop: 25,
-      gap: 15,
-    },
-
-    firstWelcomeFeatureRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-
-    firstWelcomeFeatureIcon: {
-      color: theme.green,
-      fontSize: 15,
-      fontWeight: '800',
-      marginRight: 12,
-    },
-
-    firstWelcomeFeature: {
-      color: theme.text,
-      fontSize: 12,
-      flex: 1,
-    },
-
-    firstWelcomeQuote: {
-      color: theme.muted,
-      fontSize: 12,
-      fontStyle: 'italic',
-      textAlign: 'center',
-      marginTop: 25,
-      lineHeight: 20,
-    },
-
-    firstWelcomeError: {
-      color: theme.pink,
-      fontSize: 12,
-      marginTop: 15,
-      textAlign: 'center',
-    },
-
-    firstWelcomeButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.primary,
-      paddingHorizontal: 27,
-      paddingVertical: 15,
-      borderRadius: 12,
-      marginTop: 25,
-      minWidth: 190,
-      minHeight: 48,
-    },
-
-    firstWelcomeButtonText: {
-      color: '#FFFFFF',
-      fontSize: 13,
-      fontWeight: '800',
-    },
-
-    firstWelcomeButtonArrow: {
-      color: '#FFFFFF',
-      fontSize: 18,
-      marginLeft: 12,
-    },
-
-    firstWelcomeFooter: {
-      color: theme.muted,
-      fontSize: 9,
-      fontWeight: '700',
-      letterSpacing: 1.5,
-      marginTop: 25,
-      textAlign: 'center',
-    },
-
-    // APP SHELL
-
-    appContainer: {
-      flex: 1,
-      height: '100vh',
-      minHeight: 0,
-      flexDirection: 'row',
-      backgroundColor: theme.background,
-      overflow: 'hidden',
     },
 
     sidebar: {
-      width: 238,
-      height: '100vh',
-      flexShrink: 0,
-      flexDirection: 'column',
-      backgroundColor: theme.sidebar,
+      width: 220,
+      backgroundColor: T.sidebar,
       borderRightWidth: 1,
-      borderRightColor: theme.border,
-      paddingHorizontal: 19,
-      paddingTop: 27,
-      paddingBottom: 18,
-      overflow: 'hidden',
+      borderRightColor: T.border,
+      paddingHorizontal: 14,
+      paddingTop: 20,
+      paddingBottom: 12,
+      minHeight: '100%',
     },
 
-    brandContainer: {
+    mobileSidebar: {
+      width: 66,
+      paddingHorizontal: 8,
+      alignItems: 'center',
+    },
+
+    brand: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginBottom: 38,
-      paddingHorizontal: 4,
-      flexShrink: 0,
+      paddingHorizontal: 8,
+      marginBottom: 32,
+      minHeight: 48,
     },
 
     brandIcon: {
-      width: 42,
-      height: 42,
-      borderRadius: 14,
-      backgroundColor: theme.primary,
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: T.primary,
       alignItems: 'center',
       justifyContent: 'center',
-      marginRight: 11,
-      shadowColor: theme.primary,
-      shadowOpacity: 0.3,
-      shadowRadius: 12,
-      elevation: 6,
+      marginRight: 10,
     },
 
     brandIconText: {
@@ -1622,124 +1460,121 @@ const createStyles = (theme) =>
     },
 
     brandName: {
-      color: theme.text,
-      fontSize: 20,
+      color: T.text,
+      fontSize: 19,
       fontWeight: '800',
     },
 
     brandCaption: {
-      color: theme.muted,
-      fontSize: 7,
+      color: T.muted,
+      fontSize: 8,
       letterSpacing: 1,
-      marginTop: 3,
+      marginTop: 2,
     },
 
     menuHeading: {
-      color: theme.muted,
+      color: T.muted,
       fontSize: 10,
-      fontWeight: '700',
+      fontWeight: '800',
       letterSpacing: 1.5,
-      marginBottom: 15,
-      marginLeft: 10,
-      flexShrink: 0,
+      paddingHorizontal: 10,
+      marginBottom: 10,
     },
 
     menuScroll: {
       flex: 1,
-      minHeight: 0,
-      flexShrink: 1,
+      minHeight: 100,
     },
 
-    menuScrollContent: {
-      flexGrow: 1,
-      paddingBottom: 10,
+    menuContent: {
+      paddingBottom: 12,
     },
 
     menuItem: {
-      height: 46,
-      flexShrink: 0,
-      borderRadius: 12,
+      height: 42,
+      borderRadius: 9,
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 12,
+      paddingHorizontal: 11,
       marginBottom: 5,
     },
 
+    mobileMenuItem: {
+      width: 48,
+      justifyContent: 'center',
+      paddingHorizontal: 0,
+    },
+
     activeMenuItem: {
-      backgroundColor: theme.primarySoft,
+      backgroundColor: T.primaryLight,
     },
 
     menuIcon: {
+      color: T.muted,
+      fontSize: 17,
       width: 27,
-      color: theme.muted,
-      fontSize: 18,
-      fontWeight: '600',
+      textAlign: 'center',
     },
 
     menuLabel: {
-      color: theme.muted,
-      fontSize: 13,
-      fontWeight: '500',
+      color: T.muted,
+      fontSize: 12,
+      fontWeight: '600',
       flex: 1,
+      marginLeft: 4,
     },
 
     activeMenuText: {
-      color: theme.primary,
-      fontWeight: '700',
-    },
-
-    activeIndicator: {
-      width: 5,
-      height: 5,
-      borderRadius: 5,
-      backgroundColor: theme.primary,
-    },
-
-    sidebarBottom: {
-      flexShrink: 0,
-      borderTopWidth: 1,
-      borderTopColor: theme.border,
-      paddingTop: 17,
-      backgroundColor: theme.sidebar,
-    },
-
-    sidebarProfile: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginBottom: 17,
-      flexShrink: 0,
-    },
-
-    profileAvatar: {
-      width: 37,
-      height: 37,
-      borderRadius: 13,
-      backgroundColor: theme.primarySoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginRight: 10,
-    },
-
-    profileInitial: {
-      color: theme.primary,
-      fontSize: 15,
+      color: T.primary,
       fontWeight: '800',
     },
 
-    profileInfo: {
-      flex: 1,
-      minWidth: 0,
+    activeDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: T.primary,
+    },
+
+    sidebarBottom: {
+      borderTopWidth: 1,
+      borderTopColor: T.border,
+      paddingTop: 13,
+      marginTop: 10,
+    },
+
+    profileRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 5,
+      marginBottom: 12,
+    },
+
+    avatar: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: T.primaryLight,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 9,
+    },
+
+    avatarText: {
+      color: T.primary,
+      fontSize: 13,
+      fontWeight: '800',
     },
 
     profileName: {
-      color: theme.text,
-      fontSize: 12,
+      color: T.text,
+      fontSize: 11,
       fontWeight: '700',
     },
 
-    profileRole: {
-      color: theme.muted,
-      fontSize: 10,
+    profileCaption: {
+      color: T.muted,
+      fontSize: 9,
       marginTop: 3,
     },
 
@@ -1748,993 +1583,844 @@ const createStyles = (theme) =>
       alignItems: 'center',
       paddingHorizontal: 9,
       paddingVertical: 9,
-      minHeight: 40,
+      borderRadius: 8,
     },
 
     logoutIcon: {
-      color: theme.muted,
-      fontSize: 18,
-      marginRight: 10,
+      color: T.muted,
+      fontSize: 16,
+      marginRight: 9,
     },
 
     logoutText: {
-      color: theme.muted,
-      fontSize: 12,
+      color: T.muted,
+      fontSize: 11,
       fontWeight: '600',
     },
-
-    // MAIN CONTENT
 
     mainScroll: {
       flex: 1,
       minWidth: 0,
-      backgroundColor: theme.background,
+      backgroundColor: T.background,
     },
 
     mainContent: {
-      paddingHorizontal: 34,
-      paddingTop: 28,
-      paddingBottom: 40,
+      paddingHorizontal: 30,
+      paddingTop: 22,
+      paddingBottom: 45,
       width: '100%',
       maxWidth: 1600,
       alignSelf: 'center',
     },
 
-    header: {
+    topBar: {
       flexDirection: 'row',
-      alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: 25,
+      alignItems: 'center',
+      marginBottom: 20,
       flexWrap: 'wrap',
-      gap: 15,
+      gap: 12,
     },
 
     breadcrumb: {
-      color: theme.primary,
+      color: T.muted,
       fontSize: 9,
-      letterSpacing: 1.5,
       fontWeight: '800',
+      letterSpacing: 1.1,
       marginBottom: 7,
     },
 
     pageTitle: {
-      color: theme.text,
-      fontSize: 27,
+      color: T.text,
+      fontSize: 23,
       fontWeight: '800',
-      letterSpacing: -0.7,
     },
 
-    headerSubtitle: {
-      color: theme.muted,
+    pageSubtitle: {
+      color: T.muted,
       fontSize: 11,
-      marginTop: 5,
+      marginTop: 4,
     },
 
-    headerRight: {
+    topActions: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
-      flexWrap: 'wrap',
+      gap: 9,
     },
 
     refreshButton: {
+      height: 38,
+      paddingHorizontal: 12,
+      borderWidth: 1,
+      borderColor: T.border,
+      borderRadius: 9,
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 13,
-      paddingVertical: 10,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 11,
-      backgroundColor: theme.card,
+      justifyContent: 'center',
+      backgroundColor: T.card,
     },
 
     refreshIcon: {
-      color: theme.primary,
+      color: T.primary,
       fontSize: 17,
-      marginRight: 7,
+      marginRight: 5,
     },
 
     refreshText: {
-      color: theme.text,
-      fontSize: 11,
-      fontWeight: '600',
+      color: T.text,
+      fontSize: 10,
+      fontWeight: '700',
     },
 
     datePill: {
+      height: 38,
+      paddingHorizontal: 11,
+      borderWidth: 1,
+      borderColor: T.border,
+      borderRadius: 9,
+      backgroundColor: T.card,
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 13,
-      paddingVertical: 10,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 11,
-      backgroundColor: theme.card,
     },
 
     dateIcon: {
-      color: theme.primary,
-      marginRight: 8,
+      color: T.muted,
+      marginRight: 7,
+      fontSize: 13,
     },
 
     dateText: {
-      color: theme.muted,
-      fontSize: 11,
+      color: T.muted,
+      fontSize: 10,
+      fontWeight: '600',
     },
 
-    headerAvatar: {
-      width: 38,
-      height: 38,
-      borderRadius: 13,
-      backgroundColor: theme.primarySoft,
+    topAvatar: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: T.primaryLight,
       borderWidth: 1,
-      borderColor: theme.primary,
+      borderColor: T.primary,
       alignItems: 'center',
       justifyContent: 'center',
     },
 
-    headerAvatarText: {
-      color: theme.primary,
-      fontSize: 15,
+    topAvatarText: {
+      color: T.primary,
       fontWeight: '800',
+      fontSize: 12,
     },
-
-    // HERO
 
     hero: {
+      backgroundColor: '#7046A5',
+      borderRadius: 13,
+      minHeight: 108,
+      paddingHorizontal: 20,
+      paddingVertical: 17,
       flexDirection: 'row',
+      alignItems: 'center',
       justifyContent: 'space-between',
-      alignItems: 'center',
-      backgroundColor: '#29213D',
-      borderRadius: 23,
-      borderWidth: 1,
-      borderColor: '#49365F',
-      paddingHorizontal: 30,
-      paddingVertical: 27,
-      minHeight: 215,
-      marginBottom: 29,
       overflow: 'hidden',
+      marginBottom: 12,
     },
 
-    heroMain: {
+    heroContent: {
       flex: 1,
-      maxWidth: 650,
-      zIndex: 2,
-    },
-
-    heroEyebrowRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginBottom: 13,
-    },
-
-    heroLiveDot: {
-      width: 7,
-      height: 7,
-      borderRadius: 7,
-      backgroundColor: '#70D8B1',
-      marginRight: 8,
     },
 
     heroEyebrow: {
-      color: '#C9B6F1',
+      color: '#E9DDF8',
       fontSize: 9,
       fontWeight: '800',
-      letterSpacing: 1.7,
+      letterSpacing: 1,
+      marginBottom: 8,
     },
 
     heroTitle: {
       color: '#FFFFFF',
-      fontSize: 34,
+      fontSize: 21,
       fontWeight: '800',
-      letterSpacing: -1,
-      marginBottom: 9,
     },
 
     heroDescription: {
-      color: '#C5BBD5',
-      fontSize: 12,
-      lineHeight: 20,
-      maxWidth: 480,
+      color: '#E8DFF4',
+      fontSize: 10,
+      marginTop: 5,
     },
 
-    heroButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      alignSelf: 'flex-start',
-      backgroundColor: '#A184E8',
-      borderRadius: 10,
-      paddingHorizontal: 16,
-      paddingVertical: 11,
-      marginTop: 19,
-    },
-
-    heroButtonText: {
-      color: '#FFFFFF',
-      fontSize: 11,
-      fontWeight: '800',
-    },
-
-    heroButtonArrow: {
-      color: '#FFFFFF',
-      fontSize: 16,
-      marginLeft: 12,
-    },
-
-    heroSide: {
-      width: 180,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-
-    heroOrbit: {
+    heroDecoration: {
       width: 125,
-      height: 125,
-      borderRadius: 100,
-      borderWidth: 1,
-      borderColor: '#8165AA',
+      height: 75,
       alignItems: 'center',
       justifyContent: 'center',
+      position: 'relative',
     },
 
-    heroOrbitInner: {
-      width: 79,
-      height: 79,
-      borderRadius: 25,
-      backgroundColor: '#9471D5',
-      alignItems: 'center',
-      justifyContent: 'center',
-      transform: [{ rotate: '-9deg' }],
-      shadowColor: '#A184E8',
-      shadowOpacity: 0.5,
-      shadowRadius: 20,
-      elevation: 8,
+    heroDecorationIcon: {
+      color: '#E7D8FA',
+      fontSize: 54,
+      opacity: 0.9,
     },
 
     heroSparkle: {
       color: '#FFFFFF',
-      fontSize: 40,
+      fontSize: 20,
+      position: 'absolute',
+      right: 5,
+      top: 5,
     },
 
-    heroSideCaption: {
-      color: '#C9B6F1',
-      fontSize: 8,
-      letterSpacing: 2,
+    quickActionBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginBottom: 18,
+    },
+
+    quickActionHeading: {
+      color: T.text,
+      fontSize: 10,
+      fontWeight: '800',
+      marginRight: 4,
+    },
+
+    quickActionButton: {
+      height: 32,
+      paddingHorizontal: 11,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: T.border,
+      backgroundColor: T.card,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    quickActionPrimary: {
+      backgroundColor: T.primary,
+      borderColor: T.primary,
+    },
+
+    quickActionButtonIcon: {
+      color: T.primary,
+      fontSize: 13,
+      fontWeight: '800',
+      marginRight: 6,
+    },
+
+    quickActionButtonText: {
+      color: T.text,
+      fontSize: 9,
       fontWeight: '700',
-      marginTop: 10,
     },
 
-    heroSideTitle: {
+    quickActionPrimaryText: {
       color: '#FFFFFF',
-      fontSize: 12,
-      fontWeight: '700',
-      marginTop: 3,
     },
 
-    // SECTION HEADINGS
-
-    sectionHeading: {
-      flexDirection: 'row',
+    statusBox: {
+      padding: 16,
+      backgroundColor: T.card,
+      borderRadius: 10,
       alignItems: 'center',
-      justifyContent: 'space-between',
-      marginTop: 8,
-      marginBottom: 14,
+      flexDirection: 'row',
       gap: 10,
+      marginBottom: 14,
     },
 
-    sectionTitle: {
-      color: theme.text,
-      fontSize: 17,
-      fontWeight: '800',
-      letterSpacing: -0.3,
-    },
-
-    sectionSubtitle: {
-      color: theme.muted,
-      fontSize: 10,
-      marginTop: 5,
-    },
-
-    sectionAction: {
-      color: theme.primary,
-      fontSize: 10,
-      fontWeight: '800',
-    },
-
-    loadingRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 9,
-      marginBottom: 17,
-    },
-
-    loadingText: {
-      color: theme.muted,
+    statusText: {
+      color: T.muted,
       fontSize: 11,
     },
 
     errorBox: {
-      backgroundColor: theme.pinkSoft,
-      borderColor: theme.pink,
-      borderWidth: 1,
       padding: 14,
-      borderRadius: 12,
-      marginBottom: 20,
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      flexWrap: 'wrap',
-      gap: 10,
-    },
-
-    errorText: {
-      color: theme.text,
-      fontSize: 12,
-      flex: 1,
-    },
-
-    retryText: {
-      color: theme.primary,
-      fontWeight: '700',
-      fontSize: 12,
-    },
-
-    // DAILY PULSE
-
-    pulseGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 11,
-      marginBottom: 17,
-    },
-
-    pulseItem: {
-      flex: 1,
-      minWidth: 175,
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: theme.card,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 15,
-      paddingHorizontal: 13,
-      paddingVertical: 14,
-    },
-
-    pulseIcon: {
-      width: 37,
-      height: 37,
-      borderRadius: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginRight: 11,
-    },
-
-    pulseIconText: {
-      fontSize: 18,
-      fontWeight: '800',
-    },
-
-    pulseTextBlock: {
-      flex: 1,
-    },
-
-    pulseValue: {
-      color: theme.text,
-      fontSize: 17,
-      fontWeight: '800',
-    },
-
-    pulseLabel: {
-      color: theme.muted,
-      fontSize: 9,
-      marginTop: 3,
-    },
-
-    pulseArrow: {
-      color: theme.muted,
-      fontSize: 21,
-      marginLeft: 5,
-    },
-
-    // ATTENTION
-
-    attentionBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: theme.orangeSoft,
-      borderWidth: 1,
-      borderColor: theme.orange,
-      borderRadius: 14,
-      padding: 14,
-      marginBottom: 27,
-    },
-
-    attentionIcon: {
-      width: 32,
-      height: 32,
-      borderRadius: 11,
-      backgroundColor: `${theme.orange}25`,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginRight: 11,
-    },
-
-    attentionIconText: {
-      color: theme.orange,
-      fontSize: 18,
-      fontWeight: '900',
-    },
-
-    attentionContent: {
-      flex: 1,
-    },
-
-    attentionTitle: {
-      color: theme.text,
-      fontSize: 11,
-      fontWeight: '800',
-    },
-
-    attentionDescription: {
-      color: theme.muted,
-      fontSize: 9,
-      marginTop: 4,
-    },
-
-    attentionArrow: {
-      color: theme.orange,
-      fontSize: 18,
-      marginLeft: 8,
-    },
-
-    clearBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: theme.greenSoft,
-      borderWidth: 1,
-      borderColor: `${theme.green}55`,
-      borderRadius: 14,
-      padding: 14,
-      marginBottom: 27,
-    },
-
-    clearBannerIcon: {
-      color: theme.green,
-      fontSize: 22,
-      marginRight: 12,
-    },
-
-    clearBannerTitle: {
-      color: theme.text,
-      fontSize: 11,
-      fontWeight: '800',
-    },
-
-    clearBannerText: {
-      color: theme.muted,
-      fontSize: 9,
-      marginTop: 4,
-    },
-
-    // LIFE DOMAINS
-
-    domainsGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 13,
-      marginBottom: 28,
-    },
-
-    domainCard: {
-      flex: 1,
-      minWidth: 190,
-      backgroundColor: theme.card,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 17,
-      padding: 16,
-    },
-
-    domainTop: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
+      borderRadius: 9,
+      backgroundColor: T.pinkLight,
       marginBottom: 14,
     },
 
-    domainIcon: {
-      width: 37,
-      height: 37,
-      borderRadius: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
+    errorText: {
+      color: T.pink,
+      fontSize: 11,
     },
 
-    domainIconText: {
-      fontSize: 19,
+    retryText: {
+      color: T.primary,
       fontWeight: '800',
+      fontSize: 11,
+      marginTop: 7,
     },
 
-    domainArrow: {
-      color: theme.muted,
-      fontSize: 16,
-    },
-
-    domainTitle: {
-      color: theme.muted,
-      fontSize: 10,
-      fontWeight: '700',
-    },
-
-    domainValue: {
-      color: theme.text,
-      fontSize: 23,
-      fontWeight: '800',
-      marginTop: 6,
-    },
-
-    domainDetail: {
-      color: theme.muted,
-      fontSize: 9,
-      marginTop: 4,
-      marginBottom: 13,
-    },
-
-    domainTrack: {
-      height: 5,
-      backgroundColor: theme.cardLight,
-      borderRadius: 8,
-      overflow: 'hidden',
-    },
-
-    domainFill: {
-      height: '100%',
-      borderRadius: 8,
-    },
-
-    domainSubtitle: {
-      color: theme.muted,
-      fontSize: 8,
-      marginTop: 8,
-    },
-
-    // TWO-COLUMN PANELS
-
-    twoColumnSection: {
+    summaryGrid: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 15,
-      marginBottom: 28,
-    },
-
-    panel: {
-      flex: 1,
-      minWidth: 270,
-      backgroundColor: theme.card,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 17,
-      padding: 19,
-    },
-
-    panelHeading: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
       flexWrap: 'wrap',
       gap: 10,
-      marginBottom: 20,
+      marginBottom: 18,
     },
 
-    panelTitle: {
-      color: theme.text,
+    summaryCard: {
+      flexGrow: 1,
+      flexBasis: 145,
+      minWidth: 125,
+      backgroundColor: T.card,
+      borderWidth: 1,
+      borderColor: T.border,
+      borderRadius: 11,
+      padding: 13,
+      minHeight: 112,
+    },
+
+    summaryIcon: {
+      width: 25,
+      height: 25,
+      borderRadius: 7,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 8,
+    },
+
+    summaryIconText: {
       fontSize: 13,
       fontWeight: '800',
     },
 
-    panelSubtitle: {
-      color: theme.muted,
+    summaryLabel: {
+      color: T.muted,
       fontSize: 9,
-      marginTop: 5,
+      marginBottom: 4,
     },
 
-    // ACTIVITY CHART
+    summaryValue: {
+      color: T.text,
+      fontSize: 18,
+      fontWeight: '800',
+    },
 
-    activityLegend: {
+    summaryDetail: {
+      color: T.muted,
+      fontSize: 8,
+      marginTop: 4,
+    },
+
+    attentionBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: T.orangeLight,
+      borderWidth: 1,
+      borderColor: T.orange,
+      borderRadius: 10,
+      padding: 12,
+      marginBottom: 18,
+      gap: 10,
+    },
+
+    attentionIcon: {
+      width: 27,
+      height: 27,
+      borderRadius: 8,
+      backgroundColor: `${T.orange}25`,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    attentionIconText: {
+      color: T.orange,
+      fontWeight: '900',
+      fontSize: 15,
+    },
+
+    attentionTitle: {
+      color: T.text,
+      fontWeight: '800',
+      fontSize: 10,
+    },
+
+    attentionSubtitle: {
+      color: T.muted,
+      fontSize: 9,
+      marginTop: 3,
+    },
+
+    attentionArrow: {
+      color: T.orange,
+      fontSize: 17,
+    },
+
+    chartGrid: {
+      flexDirection: 'row',
+      gap: 12,
+      marginBottom: 12,
+      alignItems: 'stretch',
+    },
+
+    stackedGrid: {
+      flexDirection: 'column',
+    },
+
+    panel: {
+      flex: 1,
+      minWidth: 0,
+      backgroundColor: T.card,
+      borderRadius: 11,
+      borderWidth: 1,
+      borderColor: T.border,
+      padding: 14,
+      marginBottom: 12,
+    },
+
+    panelHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 13,
+      gap: 8,
+    },
+
+    panelTitle: {
+      color: T.text,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+
+    panelSubtitle: {
+      color: T.muted,
+      fontSize: 9,
+      marginTop: 4,
+    },
+
+    sectionAction: {
+      color: T.primary,
+      fontSize: 9,
+      fontWeight: '800',
+    },
+
+    chartLegend: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: 17,
+      marginBottom: 9,
+    },
+
+    legendItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+
+    legendDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 2,
+    },
+
+    legendText: {
+      color: T.muted,
+      fontSize: 8,
+    },
+
+    barChart: {
+      height: 142,
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      justifyContent: 'space-around',
+      borderBottomWidth: 1,
+      borderBottomColor: T.border,
+      paddingTop: 8,
+      paddingHorizontal: 4,
+    },
+
+    barDay: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      height: '100%',
+    },
+
+    barPair: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      justifyContent: 'center',
+      gap: 3,
+      height: 112,
+    },
+
+    barTrack: {
+      height: 112,
+      justifyContent: 'flex-end',
+      width: 9,
+    },
+
+    bar: {
+      width: 9,
+      borderTopLeftRadius: 3,
+      borderTopRightRadius: 3,
+    },
+
+    barDayLabel: {
+      color: T.muted,
+      fontSize: 8,
+      marginTop: 7,
+      marginBottom: 7,
+    },
+
+    expenseOverview: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-around',
+      gap: 15,
+      minHeight: 145,
+      flexWrap: 'wrap',
+    },
+
+    expenseRing: {
+      width: 112,
+      height: 112,
+      borderRadius: 56,
+      borderWidth: 13,
+      borderColor: T.primary,
+      borderTopColor: T.blue,
+      borderRightColor: T.green,
+      borderBottomColor: T.orange,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    expenseRingInner: {
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    expenseRingLabel: {
+      color: T.muted,
+      fontSize: 8,
+    },
+
+    expenseRingValue: {
+      color: T.text,
+      fontSize: 12,
+      fontWeight: '800',
+      marginTop: 4,
+    },
+
+    categoryList: {
+      flex: 1,
+      minWidth: 125,
+      gap: 10,
+    },
+
+    categoryRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
     },
 
-    legendSquare: {
-      width: 8,
-      height: 8,
-      borderRadius: 3,
-      backgroundColor: theme.primary,
+    categoryDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
     },
 
-    legendText: {
-      color: theme.muted,
+    categoryName: {
+      flex: 1,
+      color: T.muted,
       fontSize: 9,
     },
 
-    activityChart: {
+    categoryAmount: {
+      color: T.text,
+      fontSize: 9,
+      fontWeight: '700',
+    },
+
+    panelGrid: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
-      gap: 7,
+      gap: 12,
+      alignItems: 'stretch',
+      marginBottom: 1,
     },
 
-    activityDay: {
-      flex: 1,
+    dataRow: {
+      minHeight: 48,
+      flexDirection: 'row',
       alignItems: 'center',
+      borderTopWidth: 1,
+      borderTopColor: T.border,
+      paddingVertical: 7,
+      gap: 9,
     },
 
-    activityHeatCell: {
-      width: '100%',
-      maxWidth: 47,
-      height: 65,
-      borderRadius: 10,
+    rowIcon: {
+      width: 25,
+      height: 25,
+      borderRadius: 7,
       alignItems: 'center',
       justifyContent: 'center',
     },
 
-    todayHeatCell: {
-      borderWidth: 1,
-      borderColor: theme.primary,
+    rowIconText: {
+      fontSize: 12,
+      fontWeight: '800',
     },
 
-    heatCellValue: {
-      color: theme.muted,
+    rowContent: {
+      flex: 1,
+      minWidth: 0,
+    },
+
+    rowTitle: {
+      color: T.text,
+      fontSize: 10,
+      fontWeight: '700',
+    },
+
+    rowSubtitle: {
+      color: T.muted,
+      fontSize: 8,
+      marginTop: 3,
+    },
+
+    rowRight: {
+      color: T.primary,
+      fontSize: 9,
+      fontWeight: '700',
+      marginLeft: 4,
+    },
+
+    emptyMessage: {
+      paddingVertical: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    emptyMessageText: {
+      color: T.muted,
+      fontSize: 10,
+      textAlign: 'center',
+      lineHeight: 16,
+    },
+
+    sectionHeading: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 13,
+      marginBottom: 10,
+      gap: 10,
+    },
+
+    sectionTitle: {
+      color: T.text,
       fontSize: 14,
       fontWeight: '800',
     },
 
-    activityDayLabel: {
-      color: theme.muted,
+    sectionSubtitle: {
+      color: T.muted,
       fontSize: 9,
-      marginTop: 9,
+      marginTop: 3,
     },
 
-    activityChartFooter: {
-      borderTopWidth: 1,
-      borderTopColor: theme.border,
-      marginTop: 16,
-      paddingTop: 12,
-    },
-
-    activityFooterText: {
-      color: theme.muted,
-      fontSize: 9,
-      lineHeight: 15,
-    },
-
-    // FINANCE
-
-    moneyMain: {
-      backgroundColor: theme.cardLight,
-      borderRadius: 12,
-      padding: 14,
+    pulseGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 10,
       marginBottom: 13,
     },
 
-    moneyMainLabel: {
-      color: theme.muted,
-      fontSize: 8,
-      fontWeight: '800',
-      letterSpacing: 1.2,
-    },
-
-    moneyMainValue: {
-      color: theme.text,
-      fontSize: 25,
-      fontWeight: '800',
-      marginTop: 7,
-    },
-
-    moneyRows: {
-      gap: 13,
-    },
-
-    moneyRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-
-    moneyDot: {
-      width: 8,
-      height: 8,
-      borderRadius: 8,
-      marginRight: 9,
-    },
-
-    moneyRowLabel: {
-      color: theme.muted,
-      fontSize: 10,
-      flex: 1,
-    },
-
-    moneyRowValue: {
-      color: theme.text,
-      fontSize: 11,
-      fontWeight: '800',
-    },
-
-    moneyEmpty: {
-      color: theme.muted,
-      fontSize: 9,
-      marginTop: 15,
-      lineHeight: 15,
-    },
-
-    moneyFootnote: {
-      color: theme.muted,
-      fontSize: 9,
-      marginTop: 15,
-    },
-
-    // TIMELINE
-
-    timelinePanel: {
-      backgroundColor: theme.card,
+    pulseCard: {
+      flexGrow: 1,
+      flexBasis: 135,
+      minWidth: 110,
+      backgroundColor: T.card,
       borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 17,
-      paddingHorizontal: 18,
-      paddingVertical: 7,
-      marginBottom: 28,
-    },
-
-    timelineItem: {
-      minHeight: 69,
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-
-    timelineTime: {
-      width: 48,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-
-    timelineDay: {
-      color: theme.text,
-      fontSize: 18,
-      fontWeight: '800',
-    },
-
-    timelineMonth: {
-      color: theme.muted,
-      fontSize: 9,
-      marginTop: 2,
-    },
-
-    timelineRail: {
-      width: 22,
-      height: '100%',
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginHorizontal: 10,
-    },
-
-    timelineDot: {
-      width: 10,
-      height: 10,
+      borderColor: T.border,
       borderRadius: 10,
-      zIndex: 2,
+      padding: 13,
+      overflow: 'hidden',
     },
 
-    timelineLine: {
-      position: 'absolute',
-      top: '50%',
-      bottom: -18,
-      width: 1,
-      backgroundColor: theme.border,
+    pulseAccent: {
+      width: 22,
+      height: 3,
+      borderRadius: 2,
+      marginBottom: 10,
     },
 
-    timelineInfo: {
-      flex: 1,
-      paddingVertical: 13,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.border,
-    },
-
-    timelineTitle: {
-      color: theme.text,
-      fontSize: 11,
-      fontWeight: '700',
-    },
-
-    timelineSubtitle: {
-      color: theme.muted,
-      fontSize: 9,
-      marginTop: 5,
-    },
-
-    timelineArrow: {
-      color: theme.muted,
-      fontSize: 20,
-      paddingLeft: 10,
-    },
-
-    timelineEmpty: {
-      alignItems: 'center',
-      paddingHorizontal: 20,
-      paddingVertical: 29,
-    },
-
-    timelineEmptyIcon: {
-      color: theme.primary,
-      fontSize: 30,
-      marginBottom: 8,
-    },
-
-    timelineEmptyTitle: {
-      color: theme.text,
-      fontSize: 12,
+    pulseValue: {
+      color: T.text,
+      fontSize: 17,
       fontWeight: '800',
     },
 
-    timelineEmptyText: {
-      color: theme.muted,
-      fontSize: 9,
-      lineHeight: 16,
-      textAlign: 'center',
-      maxWidth: 350,
-      marginTop: 6,
-    },
-
-    // RECENT ACTIVITY
-
-    recentPanel: {
-      backgroundColor: theme.card,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 17,
-      paddingHorizontal: 17,
-      paddingVertical: 5,
-      marginBottom: 28,
-    },
-
-    recentItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.border,
-    },
-
-    recentIcon: {
-      width: 35,
-      height: 35,
-      borderRadius: 11,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginRight: 11,
-    },
-
-    recentIconText: {
-      fontSize: 16,
-      fontWeight: '800',
-    },
-
-    recentInfo: {
-      flex: 1,
-    },
-
-    recentTitle: {
-      color: theme.text,
-      fontSize: 11,
-      fontWeight: '700',
-    },
-
-    recentSubtitle: {
-      color: theme.muted,
+    pulseLabel: {
+      color: T.muted,
       fontSize: 9,
       marginTop: 4,
     },
 
-    recentDate: {
-      color: theme.muted,
-      fontSize: 9,
-      marginLeft: 8,
+    goalRow: {
+      paddingVertical: 9,
+      borderTopWidth: 1,
+      borderTopColor: T.border,
     },
 
-    recentEmpty: {
-      alignItems: 'center',
-      paddingVertical: 25,
-    },
-
-    recentEmptyIcon: {
-      color: theme.primary,
-      fontSize: 30,
-      marginBottom: 8,
-    },
-
-    recentEmptyTitle: {
-      color: theme.text,
-      fontSize: 12,
-      fontWeight: '800',
-    },
-
-    recentEmptyText: {
-      color: theme.muted,
-      fontSize: 9,
-      textAlign: 'center',
-      lineHeight: 16,
-      maxWidth: 350,
-      marginTop: 6,
-    },
-
-    // QUICK ACTIONS
-
-    quickActions: {
+    goalRowTop: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 11,
-      marginBottom: 28,
+      justifyContent: 'space-between',
+      gap: 8,
+      marginBottom: 7,
     },
 
-    quickAction: {
-      flex: 1,
-      minWidth: 165,
-      backgroundColor: theme.card,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 14,
-      paddingHorizontal: 13,
-      paddingVertical: 13,
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-
-    quickActionIcon: {
-      width: 34,
-      height: 34,
-      borderRadius: 11,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginRight: 10,
-    },
-
-    quickActionIconText: {
-      fontSize: 18,
-      fontWeight: '800',
-    },
-
-    quickActionLabel: {
-      color: theme.text,
+    goalName: {
+      color: T.text,
       fontSize: 10,
       fontWeight: '700',
       flex: 1,
     },
 
-    quickActionArrow: {
-      color: theme.muted,
-      fontSize: 15,
+    goalPercent: {
+      color: T.primary,
+      fontSize: 9,
+      fontWeight: '800',
     },
 
-    // FOOTER
+    goalTrack: {
+      height: 6,
+      borderRadius: 5,
+      backgroundColor: T.primaryLight,
+      overflow: 'hidden',
+    },
 
-    footer: {
-      marginTop: 3,
-      paddingTop: 17,
-      borderTopWidth: 1,
-      borderTopColor: theme.border,
+    goalFill: {
+      height: 6,
+      borderRadius: 5,
+      backgroundColor: T.primary,
+    },
+
+    financeLine: {
       flexDirection: 'row',
+      alignItems: 'center',
       justifyContent: 'space-between',
-      flexWrap: 'wrap',
-      gap: 8,
+      paddingVertical: 10,
+      borderTopWidth: 1,
+      borderTopColor: T.border,
     },
 
-    footerText: {
-      color: theme.muted,
+    financeLabel: {
+      color: T.muted,
       fontSize: 10,
     },
 
-    footerBrand: {
-      color: theme.primary,
-      fontSize: 10,
+    financeValue: {
+      color: T.text,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+
+    financeDivider: {
+      height: 1,
+      backgroundColor: T.border,
+    },
+
+    financeFootnote: {
+      color: T.muted,
+      fontSize: 8,
+      marginTop: 8,
+    },
+
+    welcomeScreen: {
+      flex: 1,
+      minHeight: '100%',
+      backgroundColor: T.background,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 20,
+    },
+
+    welcomeCard: {
+      width: '100%',
+      maxWidth: 520,
+      backgroundColor: T.card,
+      borderWidth: 1,
+      borderColor: T.border,
+      borderRadius: 20,
+      padding: 30,
+      alignItems: 'flex-start',
+    },
+
+    welcomeLogo: {
+      width: 48,
+      height: 48,
+      borderRadius: 14,
+      backgroundColor: T.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 22,
+    },
+
+    welcomeLogoText: {
+      color: '#FFFFFF',
+      fontSize: 27,
+      fontWeight: '800',
+    },
+
+    welcomeEyebrow: {
+      color: T.primary,
+      fontSize: 9,
+      fontWeight: '800',
+      letterSpacing: 1.3,
+      marginBottom: 10,
+    },
+
+    welcomeTitle: {
+      color: T.text,
+      fontSize: 25,
+      fontWeight: '800',
+      marginBottom: 10,
+    },
+
+    welcomeDescription: {
+      color: T.muted,
+      fontSize: 12,
+      lineHeight: 19,
+      marginBottom: 20,
+    },
+
+    welcomeFeature: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+
+    welcomeCheck: {
+      color: T.green,
+      fontWeight: '900',
+      fontSize: 14,
+      marginRight: 10,
+    },
+
+    welcomeFeatureText: {
+      color: T.text,
+      fontSize: 11,
+    },
+
+    primaryButton: {
+      backgroundColor: T.primary,
+      borderRadius: 10,
+      paddingVertical: 13,
+      paddingHorizontal: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: '100%',
+      marginTop: 18,
+    },
+
+    primaryButtonText: {
+      color: '#FFFFFF',
+      fontSize: 12,
       fontWeight: '800',
     },
   });
-
-export default DashboardScreen;
+}

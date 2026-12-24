@@ -9,184 +9,22 @@ import {
   ActivityIndicator,
 } from 'react-native';
 
-import Svg, {
-  Path,
-  Circle,
-  Text as SvgText,
-} from 'react-native-svg';
-
 const API_URL = 'http://127.0.0.1:8000/api/users/intelligence/';
 
 const CHART_COLORS = [
-  '#A88AF5',
-  '#6BD5A8',
-  '#F0B477',
-  '#86B2FA',
-  '#E99BC0',
-  '#56C8C8',
-  '#E5D16B',
-  '#F18E85',
+  '#8060C5',
+  '#27966B',
+  '#C77B32',
+  '#477BCB',
+  '#C45D8C',
+  '#269A9A',
+  '#B49A35',
+  '#D16D62',
 ];
-
-const polarPoint = (cx, cy, radius, angle) => {
-  const radians = (angle * Math.PI) / 180;
-
-  return {
-    x: cx + radius * Math.cos(radians),
-    y: cy + radius * Math.sin(radians),
-  };
-};
-
-// DONUT CHART
-
-function DonutChart({ data, colors, totalLabel, totalValue, textColor }) {
-  const size = 210;
-  const center = size / 2;
-  const outerRadius = 88;
-  const innerRadius = 57;
-
-  const total = data.reduce(
-    (sum, item) => sum + Math.max(0, Number(item.value) || 0),
-    0
-  );
-
-  if (!total) {
-    return (
-      <View style={chartStyles.emptyChart}>
-        <Text style={{ color: textColor, fontSize: 12 }}>
-          No expense data yet
-        </Text>
-      </View>
-    );
-  }
-
-  let currentAngle = -90;
-
-  const slices = data.map((item, index) => {
-    const value = Math.max(0, Number(item.value) || 0);
-    const percentage = (value / total) * 100;
-    const sweep = (value / total) * 360;
-
-    const start = polarPoint(
-      center,
-      center,
-      outerRadius,
-      currentAngle
-    );
-
-    const end = polarPoint(
-      center,
-      center,
-      outerRadius,
-      currentAngle + sweep
-    );
-
-    const innerEnd = polarPoint(
-      center,
-      center,
-      innerRadius,
-      currentAngle + sweep
-    );
-
-    const innerStart = polarPoint(
-      center,
-      center,
-      innerRadius,
-      currentAngle
-    );
-
-    let path;
-
-    if (percentage >= 99.99) {
-      path = null;
-    } else {
-      const largeArc = sweep > 180 ? 1 : 0;
-
-      path = [
-        `M ${start.x} ${start.y}`,
-        `A ${outerRadius} ${outerRadius} 0 ${largeArc} 1 ${end.x} ${end.y}`,
-        `L ${innerEnd.x} ${innerEnd.y}`,
-        `A ${innerRadius} ${innerRadius} 0 ${largeArc} 0 ${innerStart.x} ${innerStart.y}`,
-        'Z',
-      ].join(' ');
-    }
-
-    currentAngle += sweep;
-
-    return {
-      path,
-      color: colors[index % colors.length],
-      value,
-      percentage,
-      category: item.category,
-      fullCircle: percentage >= 99.99,
-    };
-  });
-
-  return (
-    <View style={chartStyles.chartContainer}>
-      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        {slices.map((slice, index) =>
-          slice.fullCircle ? (
-            <Circle
-              key={index}
-              cx={center}
-              cy={center}
-              r={(outerRadius + innerRadius) / 2}
-              fill="none"
-              stroke={slice.color}
-              strokeWidth={outerRadius - innerRadius}
-            />
-          ) : (
-            <Path
-              key={index}
-              d={slice.path}
-              fill={slice.color}
-              stroke="none"
-            />
-          )
-        )}
-
-        <SvgText
-          x={center}
-          y={center - 5}
-          textAnchor="middle"
-          fontSize="19"
-          fontWeight="bold"
-          fill={textColor}
-        >
-          {totalValue}
-        </SvgText>
-
-        <SvgText
-          x={center}
-          y={center + 15}
-          textAnchor="middle"
-          fontSize="10"
-          fill={textColor}
-        >
-          {totalLabel}
-        </SvgText>
-      </Svg>
-    </View>
-  );
-}
-
-const chartStyles = {
-  chartContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyChart: {
-    height: 210,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-};
 
 export default function IntelligencePanel({
   accessToken,
-  darkMode = true,
+  darkMode = false,
   refreshKey: refreshKeyFromDashboard = 0,
 }) {
   const [report, setReport] = useState(null);
@@ -214,16 +52,16 @@ export default function IntelligencePanel({
         pinkSoft: '#492D40',
       }
     : {
-        background: '#F5F3FA',
+        background: '#F8F7FC',
         card: '#FFFFFF',
         inner: '#F5F2FB',
-        border: '#E8E3F0',
-        text: '#29243B',
-        muted: '#777387',
-        purple: '#8060C5',
-        purpleSoft: '#EEE7FC',
+        border: '#EAE6F1',
+        text: '#29233A',
+        muted: '#817A8D',
+        purple: '#7046A5',
+        purpleSoft: '#F0EAF8',
         green: '#27966B',
-        greenSoft: '#E6F6EF',
+        greenSoft: '#E8F5EE',
         orange: '#C77B32',
         orangeSoft: '#FBF0E5',
         blue: '#477BCB',
@@ -234,7 +72,7 @@ export default function IntelligencePanel({
 
   const styles = createStyles(C);
 
-  // FETCH REPORT
+  // LOAD PERSONAL INTELLIGENCE REPORT
 
   const loadReport = useCallback(async (signal) => {
     if (!accessToken) {
@@ -309,7 +147,7 @@ export default function IntelligencePanel({
     return `${remaining}m`;
   };
 
-  const heading = (eyebrow, title, subtitle) => (
+  const SectionHeading = ({ eyebrow, title, subtitle }) => (
     <View style={styles.sectionHeading}>
       <Text style={styles.eyebrow}>{eyebrow}</Text>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -319,375 +157,154 @@ export default function IntelligencePanel({
     </View>
   );
 
-  const empty = (message) => (
+  const EmptyState = ({ message }) => (
     <View style={styles.emptyBox}>
       <Text style={styles.emptyIcon}>✧</Text>
       <Text style={styles.emptyText}>{message}</Text>
     </View>
   );
 
-  // SUMMARY CARDS
+  const MetricCard = ({ icon, label, value, detail, color, soft }) => (
+    <View style={styles.metricCard}>
+      <View style={[styles.metricIcon, { backgroundColor: soft }]}>
+        <Text style={[styles.metricIconText, { color }]}>{icon}</Text>
+      </View>
 
-  const summaryCards = [
-    {
-      title: 'Tasks',
-      value: summary.total_tasks ?? 0,
-      detail: `${summary.completed_tasks ?? 0} completed`,
-      icon: '✓',
-      color: C.purple,
-      soft: C.purpleSoft,
-    },
-    {
-      title: 'Study time',
-      value: studyTime(
-        summary.weekly_study_minutes ??
-        summary.current_week_study_minutes
-      ),
-      detail: `${summary.study_days_last_7_days ?? 0} study days`,
-      icon: '◷',
-      color: C.blue,
-      soft: C.blueSoft,
-    },
-    {
-      title: 'Active goals',
-      value: summary.active_goals ?? 0,
-      detail: `${summary.average_goal_progress ?? 0}% average progress`,
-      icon: '◎',
-      color: C.green,
-      soft: C.greenSoft,
-    },
-    {
-      title: 'Monthly spending',
-      value: money(summary.current_month_expenses),
-      detail: 'Expenses recorded',
-      icon: '₹',
-      color: C.orange,
-      soft: C.orangeSoft,
-    },
-  ];
+      <Text
+        style={styles.metricValue}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
+        {value}
+      </Text>
 
-  // LISTS
+      <Text style={styles.metricLabel}>{label}</Text>
+      <Text style={styles.metricDetail}>{detail}</Text>
+    </View>
+  );
 
-  const renderList = (items, type) => {
-    if (!Array.isArray(items) || items.length === 0) {
-      return empty(
-        type === 'alert'
-          ? 'Nothing needs your attention right now.'
-          : type === 'recommendation'
-            ? 'Your next suggestions will appear as you record activity.'
-            : 'More activity will help LifeSync identify useful patterns.'
-      );
-    }
+  // DAILY BRIEFING
 
-    const config = {
-      alert: { icon: '!', color: C.orange, soft: C.orangeSoft },
-      insight: { icon: '✦', color: C.blue, soft: C.blueSoft },
-      recommendation: { icon: '→', color: C.green, soft: C.greenSoft },
-    }[type];
-
-    return items.map((item, index) => {
-      const title = item?.title || `${type} ${index + 1}`;
-      const message =
-        typeof item === 'string'
-          ? item
-          : item?.message || item?.description || item?.text || '';
-
-      const high = type === 'alert' && item?.severity === 'high';
-
-      return (
-        <View key={`${type}-${index}`} style={styles.listItem}>
-          <View
-            style={[
-              styles.listIcon,
-              { backgroundColor: high ? C.pinkSoft : config.soft },
-            ]}
-          >
-            <Text
-              style={[
-                styles.listIconText,
-                { color: high ? C.pink : config.color },
-              ]}
-            >
-              {config.icon}
-            </Text>
-          </View>
-
-          <View style={styles.listContent}>
-            <View style={styles.listTitleRow}>
-              <Text style={styles.listTitle}>{title}</Text>
-              {type === 'alert' && item?.severity && (
-                <Text
-                  style={[
-                    styles.severity,
-                    {
-                      color: high ? C.pink : C.orange,
-                      backgroundColor: high ? C.pinkSoft : C.orangeSoft,
-                    },
-                  ]}
-                >
-                  {item.severity.toUpperCase()}
-                </Text>
-              )}
-            </View>
-            <Text style={styles.listDescription}>{message}</Text>
-          </View>
+  const renderBriefing = () => (
+    <View style={styles.briefingCard}>
+      <View style={styles.briefingTop}>
+        <View style={styles.briefingIcon}>
+          <Text style={styles.briefingSparkle}>✦</Text>
         </View>
-      );
-    });
-  };
 
-  // VERTICAL STUDY CHART
+        <View style={{ flex: 1 }}>
+          <Text style={styles.briefingEyebrow}>YOUR DAILY BRIEFING</Text>
+          <Text style={styles.briefingHeading}>Your life, at a glance.</Text>
+        </View>
 
-  const renderStudyChart = () => {
+        <View style={styles.liveBadge}>
+          <View style={styles.liveDot} />
+          <Text style={styles.liveText}>PERSONAL</Text>
+        </View>
+      </View>
+
+      <Text style={styles.briefingMessage}>
+        {report?.daily_briefing ||
+          'Your personal briefing will become more meaningful as you record tasks, study sessions, goals and expenses.'}
+      </Text>
+
+      <View style={styles.briefingFooter}>
+        <Text style={styles.briefingFooterText}>
+          ✦ Based on your recorded LifeSync activity
+        </Text>
+      </View>
+    </View>
+  );
+
+  // PROGRESS STORY
+
+  const renderProgressStory = () => {
+    const studyMinutes = Number(
+      summary.weekly_study_minutes ??
+      summary.current_week_study_minutes ??
+      0
+    );
+
+    const studyTarget = 600;
+    const studyProgress = Math.min(
+      (studyMinutes / studyTarget) * 100,
+      100
+    );
+
     const subjects = report?.study_subjects || [];
 
-    if (!subjects.length) {
-      return empty('Record study sessions to see your subject chart.');
-    }
+    const expenseCategories = (report?.expense_categories || [])
+      .filter((item) => Number(item.amount) > 0)
+      .sort((a, b) => Number(b.amount) - Number(a.amount));
 
-    const maxMinutes = Math.max(
-      ...subjects.map((item) => Number(item.minutes) || 0),
-      1
+    const expenseTotal = expenseCategories.reduce(
+      (sum, item) => sum + Number(item.amount || 0),
+      0
     );
+
+    const metrics = [
+      {
+        icon: '✓',
+        label: 'Tasks completed',
+        value: summary.completed_tasks ?? 0,
+        detail: `${summary.total_tasks ?? 0} total tasks`,
+        color: C.purple,
+        soft: C.purpleSoft,
+      },
+      {
+        icon: '◷',
+        label: 'Study this week',
+        value: studyTime(studyMinutes),
+        detail: `${summary.study_days_last_7_days ?? 0} study days`,
+        color: C.blue,
+        soft: C.blueSoft,
+      },
+      {
+        icon: '◎',
+        label: 'Active goals',
+        value: summary.active_goals ?? 0,
+        detail: `${summary.average_goal_progress ?? 0}% average progress`,
+        color: C.green,
+        soft: C.greenSoft,
+      },
+      {
+        icon: '₹',
+        label: 'Monthly spending',
+        value: money(summary.current_month_expenses),
+        detail: 'Recorded expenses',
+        color: C.orange,
+        soft: C.orangeSoft,
+      },
+    ];
 
     return (
-      <View style={styles.verticalChart}>
-        {subjects.map((item, index) => {
-          const minutes = Number(item.minutes) || 0;
-          const height = Math.max((minutes / maxMinutes) * 125, 5);
-
-          return (
-            <View
-              key={`${item.subject}-${index}`}
-              style={styles.verticalBarColumn}
-            >
-              <Text style={styles.verticalBarValue}>
-                {studyTime(minutes)}
-              </Text>
-
-              <View style={styles.verticalBarArea}>
-                <View
-                  style={[
-                    styles.verticalBar,
-                    {
-                      height,
-                      backgroundColor:
-                        CHART_COLORS[index % CHART_COLORS.length],
-                    },
-                  ]}
-                />
-              </View>
-
-              <Text style={styles.verticalBarLabel} numberOfLines={2}>
-                {item.subject || 'Other'}
-              </Text>
-
-              <Text style={styles.verticalBarSessions}>
-                {item.sessions ?? 0} sessions
-              </Text>
-            </View>
-          );
-        })}
-      </View>
-    );
-  };
-
-  // DONUT EXPENSE CHART
-
-  const expenseCategories = (report?.expense_categories || [])
-    .filter((item) => Number(item.amount) > 0)
-    .sort((a, b) => Number(b.amount) - Number(a.amount));
-
-  const expenseTotal = expenseCategories.reduce(
-    (sum, item) => sum + Number(item.amount || 0),
-    0
-  );
-
-  // PRIORITY TASKS
-
-  const renderPriorityTasks = () => {
-    const tasks = report?.priority_tasks || [];
-
-    if (!tasks.length) {
-      return empty('No pending tasks to prioritise.');
-    }
-
-    return tasks.map((task, index) => {
-      const priority = String(task.priority || 'Low');
-      const high = priority.toLowerCase() === 'high';
-      const medium = priority.toLowerCase() === 'medium';
-
-      const priorityColor = high
-        ? C.pink
-        : medium
-          ? C.orange
-          : C.green;
-
-      const prioritySoft = high
-        ? C.pinkSoft
-        : medium
-          ? C.orangeSoft
-          : C.greenSoft;
-
-      return (
-        <View key={task.id ?? index} style={styles.priorityItem}>
-          <View style={styles.priorityNumber}>
-            <Text style={styles.priorityNumberText}>{index + 1}</Text>
-          </View>
-
-          <View style={styles.priorityContent}>
-            <Text style={styles.priorityTitle}>
-              {task.title || 'Untitled task'}
-            </Text>
-            <Text style={styles.priorityDate}>
-              {task.due_date ? `Due: ${task.due_date}` : 'No deadline set'}
-            </Text>
-          </View>
-
-          <Text
-            style={[
-              styles.priorityBadge,
-              { color: priorityColor, backgroundColor: prioritySoft },
-            ]}
-          >
-            {priority.toUpperCase()}
-          </Text>
-        </View>
-      );
-    });
-  };
-
-  // LOADING
-
-  if (loading) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.loadingCard}>
-          <Text style={styles.loadingSparkle}>✦</Text>
-          <ActivityIndicator size="small" color={C.purple} />
-          <Text style={styles.loadingTitle}>
-            Analysing your personal activity...
-          </Text>
-          <Text style={styles.loadingDescription}>
-            LifeSync is preparing your latest report.
-          </Text>
-        </View>
-      </View>
-    );
-  }
-
-  // ERROR
-
-  if (error) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.errorCard}>
-          <Text style={styles.errorIcon}>!</Text>
-          <Text style={styles.errorTitle}>Intelligence unavailable</Text>
-          <Text style={styles.errorDescription}>{error}</Text>
-
-          <TouchableOpacity style={styles.retryButton} onPress={retry}>
-            <Text style={styles.retryText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  }
-
-  if (!report) return null;
-
-  const studyMinutes = Number(
-    summary.weekly_study_minutes ??
-    summary.current_week_study_minutes ??
-    0
-  );
-
-  const studyTarget = 600;
-  const studyProgress = Math.min((studyMinutes / studyTarget) * 100, 100);
-
-  return (
-    <View style={styles.container}>
-
-      {/* HEADER */}
-
-      <View style={styles.mainHeading}>
-        <View style={styles.headingIcon}>
-          <Text style={styles.headingSparkle}>✦</Text>
+      <>
+        <View style={styles.metricsGrid}>
+          {metrics.map((item, index) => (
+            <MetricCard key={index} {...item} />
+          ))}
         </View>
 
-        <View style={styles.headingTextContainer}>
-          <Text style={styles.eyebrow}>YOUR PERSONAL LIFE ASSISTANT</Text>
-          <Text style={styles.mainTitle}>LifeSync Intelligence</Text>
-          <Text style={styles.mainDescription}>
-            Understand your habits. Discover patterns. Make better decisions.
-          </Text>
-        </View>
+        {/* STUDY PROGRESS */}
 
-        <TouchableOpacity style={styles.refreshButton} onPress={retry}>
-          <Text style={styles.refreshText}>↻</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* DAILY BRIEFING */}
-
-      <View style={styles.briefingCard}>
-        <Text style={styles.briefingLabel}>✦  YOUR DAILY BRIEFING</Text>
-        <Text style={styles.briefingTitle}>Your life, at a glance.</Text>
-        <Text style={styles.briefingText}>
-          {report.daily_briefing ||
-            'Record your activities to build your personal briefing.'}
-        </Text>
-        <Text style={styles.briefingFooter}>
-          Generated from your recorded LifeSync activity
-        </Text>
-      </View>
-
-      {/* SUMMARY */}
-
-      {heading(
-        'THE BIG PICTURE',
-        'Your progress dashboard',
-        'A snapshot of your personal activity.'
-      )}
-
-      <View style={styles.summaryGrid}>
-        {summaryCards.map((item, index) => (
-          <View key={index} style={styles.summaryCard}>
-            <View
-              style={[styles.summaryIcon, { backgroundColor: item.soft }]}
-            >
-              <Text style={[styles.summaryIconText, { color: item.color }]}>
-                {item.icon}
-              </Text>
-            </View>
-
-            <Text
-              style={styles.summaryValue}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {item.value}
-            </Text>
-            <Text style={styles.summaryLabel}>{item.title}</Text>
-            <Text style={styles.summarySubLabel}>{item.detail}</Text>
-          </View>
-        ))}
-      </View>
-
-      {/* STUDY ANALYSIS */}
-
-      <View style={styles.section}>
-        {heading(
-          'LEARNING ANALYSIS',
-          'Your study activity',
-          'A visual breakdown of your recorded study sessions.'
-        )}
-
-        <View style={styles.contentCard}>
-          <View style={styles.studyTop}>
+        <View style={styles.panelCard}>
+          <View style={styles.panelHeader}>
             <View>
-              <Text style={styles.smallLabel}>STUDY TIME · LAST 7 DAYS</Text>
-              <Text style={styles.bigMetric}>{studyTime(studyMinutes)}</Text>
+              <Text style={styles.panelEyebrow}>LEARNING</Text>
+              <Text style={styles.panelTitle}>Your study rhythm</Text>
+            </View>
+
+            <View style={styles.panelHeaderIcon}>
+              <Text style={{ color: C.blue, fontSize: 19 }}>◷</Text>
+            </View>
+          </View>
+
+          <View style={styles.studyHighlight}>
+            <View>
+              <Text style={styles.smallLabel}>LAST 7 DAYS</Text>
+              <Text style={styles.studyBigValue}>
+                {studyTime(studyMinutes)}
+              </Text>
             </View>
 
             <View style={styles.studyDaysBadge}>
@@ -713,71 +330,120 @@ export default function IntelligencePanel({
           <Text style={styles.progressCaption}>
             {studyMinutes >= studyTarget
               ? 'You reached the 10-hour reference target.'
-              : `${studyTime(studyTarget - studyMinutes)} to reach the 10-hour reference target.`}
+              : `${studyTime(studyTarget - studyMinutes)} remaining to reach the 10-hour reference target.`}
           </Text>
 
-          <View style={styles.metricDivider} />
-
           <View style={styles.threeMetrics}>
-            <View style={styles.metricBlock}>
-              <Text style={styles.metricValue}>
+            <View style={styles.miniMetric}>
+              <Text style={styles.miniMetricValue}>
                 {summary.study_sessions_last_7_days ?? 0}
               </Text>
-              <Text style={styles.metricLabel}>Sessions</Text>
+              <Text style={styles.miniMetricLabel}>Sessions</Text>
             </View>
 
-            <View style={styles.metricBlock}>
-              <Text style={styles.metricValue}>
+            <View style={styles.miniMetric}>
+              <Text style={styles.miniMetricValue}>
                 {summary.average_study_session_minutes ?? 0}m
               </Text>
-              <Text style={styles.metricLabel}>Average session</Text>
+              <Text style={styles.miniMetricLabel}>Average session</Text>
             </View>
 
-            <View style={styles.metricBlock}>
-              <Text style={styles.metricValue}>
+            <View style={styles.miniMetric}>
+              <Text style={styles.miniMetricValue}>
                 {summary.study_change_percent == null
                   ? '—'
                   : `${summary.study_change_percent > 0 ? '+' : ''}${summary.study_change_percent}%`}
               </Text>
-              <Text style={styles.metricLabel}>Weekly change</Text>
+              <Text style={styles.miniMetricLabel}>Weekly change</Text>
             </View>
           </View>
         </View>
-      </View>
 
-      {/* SUBJECT CHART */}
+        {/* SUBJECT BREAKDOWN */}
 
-      <View style={styles.section}>
-        {heading(
-          'SUBJECT ANALYSIS',
-          'Where you spend your study time',
-          'Each column represents a subject. Taller columns mean more study time.'
-        )}
+        <View style={styles.panelCard}>
+          <Text style={styles.panelEyebrow}>SUBJECT ANALYSIS</Text>
+          <Text style={styles.panelTitle}>Where you spend your time</Text>
+          <Text style={styles.panelDescription}>
+            Your recorded study time by subject.
+          </Text>
 
-        <View style={styles.contentCard}>
-          {renderStudyChart()}
+          {subjects.length > 0 ? (
+            <View style={styles.subjectList}>
+              {subjects.map((item, index) => {
+                const minutes = Number(item.minutes) || 0;
+                const maxMinutes = Math.max(
+                  ...subjects.map((subject) =>
+                    Number(subject.minutes) || 0
+                  ),
+                  1
+                );
+
+                const percentage = (minutes / maxMinutes) * 100;
+
+                return (
+                  <View
+                    key={`${item.subject}-${index}`}
+                    style={styles.subjectItem}
+                  >
+                    <View style={styles.subjectTop}>
+                      <Text style={styles.subjectName}>
+                        {item.subject || 'Other'}
+                      </Text>
+
+                      <Text style={styles.subjectTime}>
+                        {studyTime(minutes)}
+                      </Text>
+                    </View>
+
+                    <View style={styles.subjectTrack}>
+                      <View
+                        style={[
+                          styles.subjectFill,
+                          {
+                            width: `${percentage}%`,
+                            backgroundColor:
+                              CHART_COLORS[index % CHART_COLORS.length],
+                          },
+                        ]}
+                      />
+                    </View>
+
+                    <Text style={styles.subjectSessions}>
+                      {item.sessions ?? 0} sessions
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          ) : (
+            <EmptyState message="Record study sessions to discover which subjects receive most of your time." />
+          )}
         </View>
-      </View>
 
-      {/* FINANCIAL ANALYSIS */}
+        {/* FINANCIAL STORY */}
 
-      <View style={styles.section}>
-        {heading(
-          'MONEY MANAGEMENT',
-          'Your spending breakdown',
-          'A category-wise view of your monthly expenses.'
-        )}
+        <View style={styles.panelCard}>
+          <View style={styles.panelHeader}>
+            <View>
+              <Text style={styles.panelEyebrow}>MONEY MANAGEMENT</Text>
+              <Text style={styles.panelTitle}>Your money snapshot</Text>
+            </View>
 
-        <View style={styles.contentCard}>
-          <View style={styles.financeSummary}>
-            <View style={styles.financeMetric}>
+            <View style={styles.panelHeaderIcon}>
+              <Text style={{ color: C.orange, fontSize: 19 }}>₹</Text>
+            </View>
+          </View>
+
+          <View style={styles.financeRow}>
+            <View style={styles.financeBox}>
               <Text style={styles.smallLabel}>INCOME</Text>
               <Text style={[styles.financeValue, { color: C.green }]}>
                 {money(summary.current_month_income)}
               </Text>
             </View>
 
-            <View style={styles.financeMetric}>
+            <View style={styles.financeBox}>
               <Text style={styles.smallLabel}>EXPENSES</Text>
               <Text style={[styles.financeValue, { color: C.orange }]}>
                 {money(summary.current_month_expenses)}
@@ -794,125 +460,467 @@ export default function IntelligencePanel({
 
           <Text style={styles.progressCaption}>
             {summary.expense_change_percent == null
-              ? 'Add expenses from another month to compare spending trends.'
-              : `Spending ${summary.expense_change_percent > 0 ? 'increased' : summary.expense_change_percent < 0 ? 'decreased' : 'stayed the same'} by ${Math.abs(summary.expense_change_percent)}% against the equivalent period last month.`}
+              ? 'Record expenses across months to compare spending trends.'
+              : `Spending ${summary.expense_change_percent > 0 ? 'increased' : summary.expense_change_percent < 0 ? 'decreased' : 'stayed the same'} by ${Math.abs(summary.expense_change_percent)}% compared with the equivalent period last month.`}
           </Text>
 
-          <View style={styles.metricDivider} />
+          <View style={styles.innerDivider} />
 
           <Text style={styles.subsectionTitle}>Expense distribution</Text>
 
           {expenseTotal > 0 ? (
             <>
-              <DonutChart
-                data={expenseCategories.map((item) => ({
-                  category: item.category,
-                  value: item.amount,
-                }))}
-                colors={CHART_COLORS}
-                totalLabel="TOTAL SPENT"
-                totalValue={money(expenseTotal)}
-                textColor={C.text}
-              />
-
-              <View style={styles.legend}>
+              <View style={styles.distributionBar}>
                 {expenseCategories.map((item, index) => {
-                  const amount = Number(item.amount) || 0;
-                  const percentage = (amount / expenseTotal) * 100;
+                  const percentage =
+                    (Number(item.amount) / expenseTotal) * 100;
 
                   return (
                     <View
                       key={`${item.category}-${index}`}
-                      style={styles.legendItem}
-                    >
-                      <View style={styles.legendLeft}>
-                        <View
-                          style={[
-                            styles.legendDot,
-                            {
-                              backgroundColor:
-                                CHART_COLORS[index % CHART_COLORS.length],
-                            },
-                          ]}
-                        />
-                        <Text style={styles.legendName}>
-                          {item.category || 'Uncategorised'}
-                        </Text>
-                      </View>
-
-                      <View style={styles.legendRight}>
-                        <Text style={styles.legendAmount}>
-                          {money(amount)}
-                        </Text>
-                        <Text style={styles.legendPercent}>
-                          {percentage.toFixed(1)}%
-                        </Text>
-                      </View>
-                    </View>
+                      style={{
+                        width: `${percentage}%`,
+                        height: 12,
+                        backgroundColor:
+                          CHART_COLORS[index % CHART_COLORS.length],
+                      }}
+                    />
                   );
                 })}
               </View>
+
+              {expenseCategories.map((item, index) => {
+                const amount = Number(item.amount) || 0;
+                const percentage = (amount / expenseTotal) * 100;
+
+                return (
+                  <View
+                    key={`${item.category}-${index}`}
+                    style={styles.legendItem}
+                  >
+                    <View style={styles.legendLeft}>
+                      <View
+                        style={[
+                          styles.legendDot,
+                          {
+                            backgroundColor:
+                              CHART_COLORS[index % CHART_COLORS.length],
+                          },
+                        ]}
+                      />
+                      <Text style={styles.legendName}>
+                        {item.category || 'Uncategorised'}
+                      </Text>
+                    </View>
+
+                    <View style={styles.legendRight}>
+                      <Text style={styles.legendAmount}>
+                        {money(amount)}
+                      </Text>
+                      <Text style={styles.legendPercent}>
+                        {percentage.toFixed(1)}%
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
             </>
           ) : (
-            empty('Record expenses to see your spending distribution.')
+            <EmptyState message="Your expense distribution will appear here after you record expenses." />
           )}
         </View>
-      </View>
+      </>
+    );
+  };
 
-      {/* PRIORITY TASKS */}
+  // ATTENTION NEEDED
 
-      <View style={styles.section}>
-        {heading(
-          'SMART PRIORITISATION',
-          'Tasks to focus on',
-          'Pending tasks ordered by deadline and priority.'
-        )}
+  const renderAttention = () => {
+    const alerts = report?.alerts || [];
+    const tasks = report?.priority_tasks || [];
 
-        <View style={styles.contentCard}>
-          {renderPriorityTasks()}
+    return (
+      <>
+        <View style={styles.panelCard}>
+          <View style={styles.panelHeader}>
+            <View>
+              <Text style={styles.panelEyebrow}>IMPORTANT NOTIFICATIONS</Text>
+              <Text style={styles.panelTitle}>Things to look at</Text>
+            </View>
+
+            <View style={[styles.panelHeaderIcon, { backgroundColor: C.orangeSoft }]}>
+              <Text style={{ color: C.orange, fontSize: 18 }}>!</Text>
+            </View>
+          </View>
+
+          {alerts.length > 0 ? (
+            alerts.map((item, index) => {
+              const high = item?.severity === 'high';
+
+              return (
+                <View key={`alert-${index}`} style={styles.alertItem}>
+                  <View
+                    style={[
+                      styles.alertIcon,
+                      {
+                        backgroundColor: high ? C.pinkSoft : C.orangeSoft,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: high ? C.pink : C.orange,
+                        fontWeight: '800',
+                      }}
+                    >
+                      !
+                    </Text>
+                  </View>
+
+                  <View style={styles.alertContent}>
+                    <View style={styles.alertTitleRow}>
+                      <Text style={styles.alertTitle}>
+                        {item?.title || 'Important reminder'}
+                      </Text>
+
+                      {!!item?.severity && (
+                        <Text
+                          style={[
+                            styles.severityBadge,
+                            {
+                              color: high ? C.pink : C.orange,
+                              backgroundColor: high
+                                ? C.pinkSoft
+                                : C.orangeSoft,
+                            },
+                          ]}
+                        >
+                          {item.severity.toUpperCase()}
+                        </Text>
+                      )}
+                    </View>
+
+                    <Text style={styles.alertMessage}>
+                      {typeof item === 'string'
+                        ? item
+                        : item?.message ||
+                          item?.description ||
+                          item?.text ||
+                          ''}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })
+          ) : (
+            <EmptyState message="Nothing needs your attention right now. Keep going!" />
+          )}
         </View>
-      </View>
 
-      {/* ALERTS */}
+        <View style={styles.panelCard}>
+          <Text style={styles.panelEyebrow}>SMART PRIORITISATION</Text>
+          <Text style={styles.panelTitle}>Tasks to focus on</Text>
+          <Text style={styles.panelDescription}>
+            Pending tasks ordered by your existing priority information.
+          </Text>
 
-      <View style={styles.section}>
-        {heading(
-          'STAY AWARE',
-          'What needs your attention?',
-          'Important things identified from your records.'
-        )}
+          {tasks.length > 0 ? (
+            tasks.map((task, index) => {
+              const priority = String(task.priority || 'Low');
+              const high = priority.toLowerCase() === 'high';
+              const medium = priority.toLowerCase() === 'medium';
 
-        <View style={styles.contentCard}>
-          {renderList(report.alerts, 'alert')}
+              const priorityColor = high
+                ? C.pink
+                : medium
+                  ? C.orange
+                  : C.green;
+
+              const prioritySoft = high
+                ? C.pinkSoft
+                : medium
+                  ? C.orangeSoft
+                  : C.greenSoft;
+
+              return (
+                <View
+                  key={task.id ?? index}
+                  style={styles.priorityItem}
+                >
+                  <View style={styles.priorityNumber}>
+                    <Text style={styles.priorityNumberText}>
+                      {index + 1}
+                    </Text>
+                  </View>
+
+                  <View style={styles.priorityContent}>
+                    <Text style={styles.priorityTitle}>
+                      {task.title || 'Untitled task'}
+                    </Text>
+
+                    <Text style={styles.priorityDate}>
+                      {task.due_date
+                        ? `Due: ${task.due_date}`
+                        : 'No deadline set'}
+                    </Text>
+                  </View>
+
+                  <Text
+                    style={[
+                      styles.priorityBadge,
+                      {
+                        color: priorityColor,
+                        backgroundColor: prioritySoft,
+                      },
+                    ]}
+                  >
+                    {priority.toUpperCase()}
+                  </Text>
+                </View>
+              );
+            })
+          ) : (
+            <EmptyState message="No pending tasks need prioritisation." />
+          )}
         </View>
-      </View>
+      </>
+    );
+  };
 
-      {/* INSIGHTS */}
+  // NEXT BEST MOVES
 
-      <View style={styles.section}>
-        {heading(
-          'PATTERNS & OBSERVATIONS',
-          'What your activity tells us',
-          'Patterns identified from your recorded information.'
-        )}
+  const renderNextMoves = () => {
+    const recommendations = report?.recommendations || [];
+    const insights = report?.insights || [];
 
-        <View style={styles.contentCard}>
-          {renderList(report.insights, 'insight')}
-        </View>
-      </View>
-
-      {/* RECOMMENDATIONS */}
-
-      <View style={styles.section}>
-        {heading(
-          'YOUR NEXT MOVE',
-          'Recommended next steps',
-          'Suggestions based on your current activity.'
-        )}
-
+    return (
+      <>
         <View style={styles.recommendationCard}>
-          {renderList(report.recommendations, 'recommendation')}
+          <View style={styles.recommendationHeader}>
+            <View style={styles.recommendationIcon}>
+              <Text style={styles.recommendationIconText}>✦</Text>
+            </View>
+
+            <View style={{ flex: 1 }}>
+              <Text style={styles.recommendationEyebrow}>
+                YOUR NEXT MOVE
+              </Text>
+              <Text style={styles.recommendationTitle}>
+                Small steps. Better progress.
+              </Text>
+            </View>
+          </View>
+
+          {recommendations.length > 0 ? (
+            recommendations.map((item, index) => {
+              const title =
+                typeof item === 'string'
+                  ? item
+                  : item?.title || `Suggestion ${index + 1}`;
+
+              const message =
+                typeof item === 'string'
+                  ? ''
+                  : item?.message ||
+                    item?.description ||
+                    item?.text ||
+                    '';
+
+              return (
+                <View
+                  key={`recommendation-${index}`}
+                  style={styles.moveItem}
+                >
+                  <View style={styles.moveNumber}>
+                    <Text style={styles.moveNumberText}>
+                      {index + 1}
+                    </Text>
+                  </View>
+
+                  <View style={styles.moveContent}>
+                    <Text style={styles.moveTitle}>{title}</Text>
+                    {!!message && (
+                      <Text style={styles.moveDescription}>
+                        {message}
+                      </Text>
+                    )}
+                  </View>
+
+                  <Text style={styles.moveArrow}>→</Text>
+                </View>
+              );
+            })
+          ) : (
+            <EmptyState message="Your next suggestions will appear as LifeSync learns from your recorded activity." />
+          )}
         </View>
+
+        <View style={styles.panelCard}>
+          <Text style={styles.panelEyebrow}>PATTERNS & OBSERVATIONS</Text>
+          <Text style={styles.panelTitle}>What your activity tells us</Text>
+          <Text style={styles.panelDescription}>
+            Observations generated from your recorded information.
+          </Text>
+
+          {insights.length > 0 ? (
+            insights.map((item, index) => {
+              const title =
+                typeof item === 'string'
+                  ? item
+                  : item?.title || `Observation ${index + 1}`;
+
+              const message =
+                typeof item === 'string'
+                  ? ''
+                  : item?.message ||
+                    item?.description ||
+                    item?.text ||
+                    '';
+
+              return (
+                <View
+                  key={`insight-${index}`}
+                  style={styles.insightItem}
+                >
+                  <View style={styles.insightIcon}>
+                    <Text style={styles.insightIconText}>✦</Text>
+                  </View>
+
+                  <View style={styles.insightContent}>
+                    <Text style={styles.insightTitle}>{title}</Text>
+                    {!!message && (
+                      <Text style={styles.insightDescription}>
+                        {message}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              );
+            })
+          ) : (
+            <EmptyState message="More recorded activity will help LifeSync identify useful patterns." />
+          )}
+        </View>
+      </>
+    );
+  };
+
+  // LOADING
+
+  if (loading) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.loadingCard}>
+          <Text style={styles.loadingSparkle}>✦</Text>
+          <ActivityIndicator size="small" color={C.purple} />
+          <Text style={styles.loadingTitle}>
+            Preparing your personal insights...
+          </Text>
+          <Text style={styles.loadingDescription}>
+            LifeSync is analysing your recorded activity.
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  // ERROR
+
+  if (error) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.errorCard}>
+          <Text style={styles.errorIcon}>!</Text>
+          <Text style={styles.errorTitle}>
+            Intelligence unavailable
+          </Text>
+          <Text style={styles.errorDescription}>{error}</Text>
+
+          <TouchableOpacity
+            style={styles.retryButton}
+            onPress={retry}
+          >
+            <Text style={styles.retryText}>Try again</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  if (!report) return null;
+
+  // MAIN SCREEN
+
+  return (
+    <View style={styles.container}>
+
+      {/* HEADER */}
+
+      <View style={styles.mainHeading}>
+        <View style={styles.headingIcon}>
+          <Text style={styles.headingSparkle}>✦</Text>
+        </View>
+
+        <View style={{ flex: 1 }}>
+          <Text style={styles.mainEyebrow}>
+            YOUR PERSONAL LIFE ASSISTANT
+          </Text>
+          <Text style={styles.mainTitle}>
+            LifeSync Intelligence
+          </Text>
+          <Text style={styles.mainDescription}>
+            Understand your habits. Discover patterns. Make better decisions.
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          style={styles.refreshButton}
+          onPress={retry}
+        >
+          <Text style={styles.refreshText}>↻</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* 1. DAILY BRIEFING */}
+
+      <View style={styles.section}>
+        {renderBriefing()}
+      </View>
+
+      {/* 2. PROGRESS STORY */}
+
+      <View style={styles.section}>
+        <SectionHeading
+          eyebrow="01 · YOUR JOURNEY"
+          title="Your progress story"
+          subtitle="A closer look at how your personal goals and daily activities are developing."
+        />
+
+        {renderProgressStory()}
+      </View>
+
+      {/* 3. ATTENTION NEEDED */}
+
+      <View style={styles.section}>
+        <SectionHeading
+          eyebrow="02 · STAY ON TRACK"
+          title="Attention needed"
+          subtitle="Important alerts and tasks that deserve your attention."
+        />
+
+        {renderAttention()}
+      </View>
+
+      {/* 4. NEXT BEST MOVES */}
+
+      <View style={styles.section}>
+        <SectionHeading
+          eyebrow="03 · LOOKING AHEAD"
+          title="Your next best moves"
+          subtitle="Ideas and observations based on the activity you've recorded."
+        />
+
+        {renderNextMoves()}
       </View>
 
       {/* FOOTER */}
@@ -922,11 +930,15 @@ export default function IntelligencePanel({
         <Text style={styles.footerText}>
           Your space. Your pace. Your progress.
         </Text>
-        <Text style={styles.footerBrand}>LIFESYNC INTELLIGENCE</Text>
+        <Text style={styles.footerBrand}>
+          LIFESYNC INTELLIGENCE
+        </Text>
       </View>
     </View>
   );
 }
+
+// STYLES
 
 const createStyles = (C) =>
   StyleSheet.create({
@@ -938,7 +950,7 @@ const createStyles = (C) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      marginBottom: 20,
+      marginBottom: 22,
     },
 
     headingIcon: {
@@ -952,18 +964,14 @@ const createStyles = (C) =>
 
     headingSparkle: {
       color: C.purple,
-      fontSize: 28,
+      fontSize: 27,
     },
 
-    headingTextContainer: {
-      flex: 1,
-    },
-
-    eyebrow: {
+    mainEyebrow: {
       color: C.purple,
       fontSize: 9,
       fontWeight: '800',
-      letterSpacing: 1.3,
+      letterSpacing: 1.2,
       marginBottom: 5,
     },
 
@@ -981,10 +989,12 @@ const createStyles = (C) =>
     },
 
     refreshButton: {
-      width: 36,
-      height: 36,
+      width: 37,
+      height: 37,
       borderRadius: 12,
-      backgroundColor: C.purpleSoft,
+      backgroundColor: C.card,
+      borderWidth: 1,
+      borderColor: C.border,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -995,128 +1005,219 @@ const createStyles = (C) =>
       fontWeight: '800',
     },
 
-    briefingCard: {
-      backgroundColor: C.card,
-      borderWidth: 1,
-      borderColor: C.purple,
-      borderRadius: 20,
-      padding: 21,
-      marginBottom: 28,
+    section: {
+      marginBottom: 27,
     },
 
-    briefingLabel: {
+    sectionHeading: {
+      marginBottom: 15,
+    },
+
+    eyebrow: {
       color: C.purple,
       fontSize: 9,
       fontWeight: '800',
-      letterSpacing: 1.1,
-      marginBottom: 19,
+      letterSpacing: 1.2,
     },
 
-    briefingTitle: {
+    sectionTitle: {
       color: C.text,
-      fontSize: 21,
+      fontSize: 19,
       fontWeight: '800',
-      marginBottom: 10,
+      marginTop: 6,
     },
 
-    briefingText: {
+    sectionSubtitle: {
       color: C.muted,
+      fontSize: 11,
+      lineHeight: 17,
+      marginTop: 6,
+    },
+
+    briefingCard: {
+      backgroundColor: C.purpleSoft,
+      borderRadius: 19,
+      padding: 20,
+      borderWidth: 1,
+      borderColor: C.border,
+    },
+
+    briefingTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 11,
+      marginBottom: 17,
+    },
+
+    briefingIcon: {
+      width: 39,
+      height: 39,
+      borderRadius: 13,
+      backgroundColor: C.card,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    briefingSparkle: {
+      color: C.purple,
+      fontSize: 22,
+    },
+
+    briefingEyebrow: {
+      color: C.purple,
+      fontSize: 8,
+      fontWeight: '800',
+      letterSpacing: 1,
+      marginBottom: 4,
+    },
+
+    briefingHeading: {
+      color: C.text,
+      fontSize: 17,
+      fontWeight: '800',
+    },
+
+    liveBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: C.card,
+      borderRadius: 20,
+      paddingHorizontal: 8,
+      paddingVertical: 6,
+    },
+
+    liveDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: C.green,
+    },
+
+    liveText: {
+      color: C.muted,
+      fontSize: 7,
+      fontWeight: '800',
+    },
+
+    briefingMessage: {
+      color: C.text,
       fontSize: 12,
       lineHeight: 21,
     },
 
     briefingFooter: {
-      color: C.muted,
-      fontSize: 9,
-      marginTop: 17,
       borderTopWidth: 1,
       borderTopColor: C.border,
+      marginTop: 17,
       paddingTop: 12,
     },
 
-    sectionHeading: {
-      marginBottom: 14,
-    },
-
-    sectionTitle: {
-      color: C.text,
-      fontSize: 17,
-      fontWeight: '800',
-      marginTop: 5,
-    },
-
-    sectionSubtitle: {
+    briefingFooterText: {
       color: C.muted,
-      fontSize: 10,
-      lineHeight: 16,
-      marginTop: 5,
+      fontSize: 9,
     },
 
-    summaryGrid: {
+    metricsGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: 11,
-      marginBottom: 27,
+      marginBottom: 15,
     },
 
-    summaryCard: {
+    metricCard: {
       width: '47%',
       flexGrow: 1,
-      minWidth: 145,
-      minHeight: 140,
+      minWidth: 135,
       backgroundColor: C.card,
       borderWidth: 1,
       borderColor: C.border,
       borderRadius: 16,
       padding: 14,
+      minHeight: 135,
     },
 
-    summaryIcon: {
-      width: 34,
-      height: 34,
+    metricIcon: {
+      width: 33,
+      height: 33,
       borderRadius: 11,
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: 12,
     },
 
-    summaryIconText: {
-      fontSize: 18,
+    metricIconText: {
+      fontSize: 17,
       fontWeight: '800',
     },
 
-    summaryValue: {
+    metricValue: {
       color: C.text,
       fontSize: 21,
       fontWeight: '800',
       marginBottom: 5,
     },
 
-    summaryLabel: {
+    metricLabel: {
       color: C.text,
       fontSize: 11,
       fontWeight: '800',
     },
 
-    summarySubLabel: {
+    metricDetail: {
       color: C.muted,
       fontSize: 9,
       marginTop: 5,
     },
 
-    section: {
-      marginBottom: 27,
-    },
-
-    contentCard: {
+    panelCard: {
       backgroundColor: C.card,
       borderWidth: 1,
       borderColor: C.border,
       borderRadius: 17,
-      padding: 16,
+      padding: 17,
+      marginBottom: 13,
     },
 
-    studyTop: {
+    panelHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 18,
+    },
+
+    panelHeaderIcon: {
+      width: 37,
+      height: 37,
+      borderRadius: 12,
+      backgroundColor: C.blueSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    panelEyebrow: {
+      color: C.purple,
+      fontSize: 8,
+      fontWeight: '800',
+      letterSpacing: 1.1,
+      marginBottom: 6,
+    },
+
+    panelTitle: {
+      color: C.text,
+      fontSize: 16,
+      fontWeight: '800',
+    },
+
+    panelDescription: {
+      color: C.muted,
+      fontSize: 10,
+      lineHeight: 16,
+      marginTop: 6,
+      marginBottom: 13,
+    },
+
+    studyHighlight: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
@@ -1131,9 +1232,9 @@ const createStyles = (C) =>
       marginBottom: 7,
     },
 
-    bigMetric: {
+    studyBigValue: {
       color: C.text,
-      fontSize: 27,
+      fontSize: 28,
       fontWeight: '800',
     },
 
@@ -1153,7 +1254,7 @@ const createStyles = (C) =>
 
     studyDaysLabel: {
       color: C.blue,
-      fontSize: 8,
+      fontSize: 7,
       fontWeight: '800',
       marginTop: 3,
     },
@@ -1177,96 +1278,81 @@ const createStyles = (C) =>
       marginTop: 9,
     },
 
-    metricDivider: {
-      height: 1,
-      backgroundColor: C.border,
-      marginVertical: 15,
-    },
-
     threeMetrics: {
       flexDirection: 'row',
       justifyContent: 'space-between',
+      marginTop: 17,
     },
 
-    metricBlock: {
+    miniMetric: {
       flex: 1,
       alignItems: 'center',
     },
 
-    metricValue: {
+    miniMetricValue: {
       color: C.text,
       fontSize: 16,
       fontWeight: '800',
     },
 
-    metricLabel: {
+    miniMetricLabel: {
       color: C.muted,
       fontSize: 9,
       marginTop: 5,
       textAlign: 'center',
     },
 
-    verticalChart: {
+    subjectList: {
+      marginTop: 7,
+    },
+
+    subjectItem: {
+      marginBottom: 16,
+    },
+
+    subjectTop: {
       flexDirection: 'row',
-      justifyContent: 'space-around',
-      alignItems: 'flex-end',
-      minHeight: 205,
-      paddingTop: 15,
-      gap: 8,
-    },
-
-    verticalBarColumn: {
-      flex: 1,
-      alignItems: 'center',
-      minWidth: 0,
-    },
-
-    verticalBarValue: {
-      color: C.text,
-      fontSize: 9,
-      fontWeight: '800',
+      justifyContent: 'space-between',
       marginBottom: 8,
     },
 
-    verticalBarArea: {
-      height: 130,
-      width: '100%',
-      alignItems: 'center',
-      justifyContent: 'flex-end',
-      borderBottomWidth: 1,
-      borderBottomColor: C.border,
-    },
-
-    verticalBar: {
-      width: '55%',
-      maxWidth: 55,
-      minWidth: 12,
-      borderTopLeftRadius: 8,
-      borderTopRightRadius: 8,
-    },
-
-    verticalBarLabel: {
+    subjectName: {
       color: C.text,
-      fontSize: 9,
-      fontWeight: '800',
-      textAlign: 'center',
-      marginTop: 9,
-      minHeight: 25,
+      fontSize: 11,
+      fontWeight: '700',
     },
 
-    verticalBarSessions: {
+    subjectTime: {
+      color: C.text,
+      fontSize: 10,
+      fontWeight: '800',
+    },
+
+    subjectTrack: {
+      height: 8,
+      borderRadius: 20,
+      backgroundColor: C.inner,
+      overflow: 'hidden',
+    },
+
+    subjectFill: {
+      height: '100%',
+      borderRadius: 20,
+    },
+
+    subjectSessions: {
       color: C.muted,
       fontSize: 8,
-      textAlign: 'center',
-      marginTop: 4,
+      marginTop: 5,
     },
 
-    financeSummary: {
+    financeRow: {
       flexDirection: 'row',
       gap: 10,
+      marginTop: 15,
     },
 
-    financeMetric: {
+    financeBox: {
       flex: 1,
       backgroundColor: C.inner,
       borderRadius: 12,
@@ -1282,7 +1368,7 @@ const createStyles = (C) =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginTop: 16,
+      marginTop: 17,
     },
 
     balanceLabel: {
@@ -1297,15 +1383,26 @@ const createStyles = (C) =>
       fontWeight: '800',
     },
 
+    innerDivider: {
+      height: 1,
+      backgroundColor: C.border,
+      marginVertical: 17,
+    },
+
     subsectionTitle: {
       color: C.text,
       fontSize: 12,
       fontWeight: '800',
-      marginBottom: 5,
+      marginBottom: 13,
     },
 
-    legend: {
-      marginTop: 8,
+    distributionBar: {
+      flexDirection: 'row',
+      width: '100%',
+      height: 12,
+      borderRadius: 10,
+      overflow: 'hidden',
+      marginBottom: 9,
     },
 
     legendItem: {
@@ -1326,8 +1423,8 @@ const createStyles = (C) =>
     },
 
     legendDot: {
-      width: 10,
-      height: 10,
+      width: 9,
+      height: 9,
       borderRadius: 5,
     },
 
@@ -1352,6 +1449,58 @@ const createStyles = (C) =>
       color: C.muted,
       fontSize: 8,
       marginTop: 3,
+    },
+
+    alertItem: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 11,
+      paddingVertical: 13,
+      borderBottomWidth: 1,
+      borderBottomColor: C.border,
+    },
+
+    alertIcon: {
+      width: 32,
+      height: 32,
+      borderRadius: 11,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    alertContent: {
+      flex: 1,
+    },
+
+    alertTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: 6,
+      marginBottom: 5,
+    },
+
+    alertTitle: {
+      color: C.text,
+      fontSize: 11,
+      fontWeight: '800',
+      flexShrink: 1,
+    },
+
+    alertMessage: {
+      color: C.muted,
+      fontSize: 10,
+      lineHeight: 17,
+    },
+
+    severityBadge: {
+      fontSize: 7,
+      fontWeight: '800',
+      paddingHorizontal: 7,
+      paddingVertical: 4,
+      borderRadius: 6,
+      overflow: 'hidden',
     },
 
     priorityItem: {
@@ -1403,70 +1552,135 @@ const createStyles = (C) =>
       borderRadius: 8,
     },
 
-    listItem: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      paddingVertical: 13,
-      borderBottomWidth: 1,
-      borderBottomColor: C.border,
-      gap: 11,
+    recommendationCard: {
+      backgroundColor: C.greenSoft,
+      borderWidth: 1,
+      borderColor: C.border,
+      borderRadius: 17,
+      padding: 17,
+      marginBottom: 13,
     },
 
-    listIcon: {
-      width: 32,
-      height: 32,
-      borderRadius: 11,
+    recommendationHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 11,
+      marginBottom: 14,
+    },
+
+    recommendationIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: C.card,
       alignItems: 'center',
       justifyContent: 'center',
     },
 
-    listIconText: {
-      fontSize: 16,
+    recommendationIconText: {
+      color: C.green,
+      fontSize: 21,
+    },
+
+    recommendationEyebrow: {
+      color: C.green,
+      fontSize: 8,
+      fontWeight: '800',
+      letterSpacing: 1,
+      marginBottom: 4,
+    },
+
+    recommendationTitle: {
+      color: C.text,
+      fontSize: 15,
       fontWeight: '800',
     },
 
-    listContent: {
+    moveItem: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 10,
+      paddingVertical: 13,
+      borderTopWidth: 1,
+      borderTopColor: C.border,
+    },
+
+    moveNumber: {
+      width: 25,
+      height: 25,
+      borderRadius: 8,
+      backgroundColor: C.card,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    moveNumberText: {
+      color: C.green,
+      fontSize: 10,
+      fontWeight: '800',
+    },
+
+    moveContent: {
       flex: 1,
     },
 
-    listTitleRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      flexWrap: 'wrap',
-      gap: 6,
-      marginBottom: 5,
-    },
-
-    listTitle: {
+    moveTitle: {
       color: C.text,
       fontSize: 11,
       fontWeight: '800',
-      flexShrink: 1,
     },
 
-    severity: {
-      fontSize: 7,
-      fontWeight: '800',
-      paddingHorizontal: 7,
-      paddingVertical: 4,
-      borderRadius: 6,
-      overflow: 'hidden',
-    },
-
-    listDescription: {
+    moveDescription: {
       color: C.muted,
       fontSize: 10,
       lineHeight: 17,
+      marginTop: 5,
     },
 
-    recommendationCard: {
-      backgroundColor: C.greenSoft,
-      borderWidth: 1,
-      borderColor: C.green,
-      borderRadius: 16,
-      paddingHorizontal: 14,
-      paddingVertical: 5,
+    moveArrow: {
+      color: C.green,
+      fontSize: 18,
+      fontWeight: '800',
+    },
+
+    insightItem: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 11,
+      paddingVertical: 13,
+      borderBottomWidth: 1,
+      borderBottomColor: C.border,
+    },
+
+    insightIcon: {
+      width: 31,
+      height: 31,
+      borderRadius: 10,
+      backgroundColor: C.blueSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    insightIconText: {
+      color: C.blue,
+      fontSize: 15,
+    },
+
+    insightContent: {
+      flex: 1,
+    },
+
+    insightTitle: {
+      color: C.text,
+      fontSize: 11,
+      fontWeight: '800',
+    },
+
+    insightDescription: {
+      color: C.muted,
+      fontSize: 10,
+      lineHeight: 17,
+      marginTop: 5,
     },
 
     emptyBox: {
