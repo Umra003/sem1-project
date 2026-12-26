@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
@@ -86,9 +85,11 @@ export default function GoalsScreen({
   }, [loadGoals]);
 
   const totalGoals = goals.length;
+
   const completedGoals = goals.filter(
     goal => goal.is_completed || Number(goal.progress) >= 100
   ).length;
+
   const activeGoals = totalGoals - completedGoals;
 
   const averageProgress = totalGoals
@@ -106,6 +107,21 @@ export default function GoalsScreen({
       return;
     }
 
+    if (!description.trim()) {
+      setMessage('Please enter a goal description.');
+      return;
+    }
+
+    if (!targetDate.trim()) {
+      setMessage('Please select a target date.');
+      return;
+    }
+
+    if (progress.trim() === '') {
+      setMessage('Please enter starting progress.');
+      return;
+    }
+
     const value = Number(progress);
 
     if (!Number.isInteger(value) || value < 0 || value > 100) {
@@ -113,8 +129,20 @@ export default function GoalsScreen({
       return;
     }
 
-    if (targetDate.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(targetDate.trim())) {
+    const date = targetDate.trim();
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       setMessage('Please enter the date in YYYY-MM-DD format.');
+      return;
+    }
+
+    const parsedDate = new Date(`${date}T00:00:00`);
+
+    if (
+      Number.isNaN(parsedDate.getTime()) ||
+      parsedDate.toISOString().slice(0, 10) !== date
+    ) {
+      setMessage('Please enter a valid target date.');
       return;
     }
 
@@ -128,7 +156,7 @@ export default function GoalsScreen({
         body: JSON.stringify({
           title: title.trim(),
           description: description.trim(),
-          target_date: targetDate.trim() || null,
+          target_date: date,
           progress: value,
           is_completed: value === 100,
         }),
@@ -143,6 +171,7 @@ export default function GoalsScreen({
         await loadGoals();
       } else {
         const error = await response.json();
+
         setMessage(
           typeof error === 'object'
             ? Object.values(error).flat().join(' ')
@@ -158,6 +187,7 @@ export default function GoalsScreen({
 
   const updateProgress = async (goal, amount) => {
     const currentProgress = Number(goal.progress || 0);
+
     const newProgress = Math.max(
       0,
       Math.min(100, currentProgress + amount)
@@ -206,9 +236,11 @@ export default function GoalsScreen({
     if (goal.is_completed || Number(goal.progress) >= 100) {
       return 'Completed';
     }
+
     if (Number(goal.progress) > 0) {
       return 'In progress';
     }
+
     return 'Not started';
   };
 
@@ -217,6 +249,13 @@ export default function GoalsScreen({
     if (getGoalStatus(goal) === 'In progress') return colors.accent;
     return colors.muted;
   };
+
+  const RequiredLabel = ({ children }) => (
+    <Text style={styles.label}>
+      {children}
+      <Text style={styles.required}> *</Text>
+    </Text>
+  );
 
   return (
     <ScrollView
@@ -235,6 +274,7 @@ export default function GoalsScreen({
             Small steps today, big achievements tomorrow.
           </Text>
         </View>
+
         <View style={styles.headerIcon}>
           <Text style={styles.headerEmoji}>🎯</Text>
         </View>
@@ -272,7 +312,10 @@ export default function GoalsScreen({
               Your progress across all goals
             </Text>
           </View>
-          <Text style={styles.overallPercentage}>{averageProgress}%</Text>
+
+          <Text style={styles.overallPercentage}>
+            {averageProgress}%
+          </Text>
         </View>
 
         <View style={styles.progressBackground}>
@@ -296,7 +339,8 @@ export default function GoalsScreen({
       </View>
 
       <View style={styles.formCard}>
-        <Text style={styles.label}>Goal title *</Text>
+        <RequiredLabel>Goal title</RequiredLabel>
+
         <TextInput
           style={styles.input}
           placeholder="e.g. Complete Java fundamentals"
@@ -305,7 +349,8 @@ export default function GoalsScreen({
           onChangeText={setTitle}
         />
 
-        <Text style={styles.label}>Description</Text>
+        <RequiredLabel>Description</RequiredLabel>
+
         <TextInput
           style={[styles.input, styles.multiline]}
           placeholder="Add a few details about your goal..."
@@ -315,19 +360,21 @@ export default function GoalsScreen({
           multiline
         />
 
-        <Text style={styles.label}>Target date</Text>
+        <RequiredLabel>Target date</RequiredLabel>
+
         <TextInput
           style={styles.input}
-          placeholder="YYYY-MM-DD (optional)"
+          placeholder="YYYY-MM-DD"
           placeholderTextColor={colors.muted}
           value={targetDate}
           onChangeText={setTargetDate}
         />
 
-        <Text style={styles.label}>Starting progress (%)</Text>
+        <RequiredLabel>Starting progress (%)</RequiredLabel>
+
         <TextInput
           style={styles.input}
-          placeholder="0"
+          placeholder="Enter progress (0-100)"
           placeholderTextColor={colors.muted}
           value={progress}
           onChangeText={setProgress}
@@ -335,14 +382,19 @@ export default function GoalsScreen({
         />
 
         <TouchableOpacity
-          style={[styles.createButton, saving && styles.disabledButton]}
+          style={[
+            styles.createButton,
+            saving && styles.disabledButton,
+          ]}
           onPress={addGoal}
           disabled={saving}
         >
           {saving ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
-            <Text style={styles.createButtonText}>+  Create Goal</Text>
+            <Text style={styles.createButtonText}>
+              +  Create Goal
+            </Text>
           )}
         </TouchableOpacity>
 
@@ -354,6 +406,7 @@ export default function GoalsScreen({
       {/* Goal list */}
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Your goals</Text>
+
         <View style={styles.countBadge}>
           <Text style={styles.countText}>{totalGoals}</Text>
         </View>
@@ -367,7 +420,11 @@ export default function GoalsScreen({
       ) : goals.length === 0 ? (
         <View style={styles.emptyCard}>
           <Text style={styles.emptyEmoji}>🌱</Text>
-          <Text style={styles.emptyTitle}>Your journey starts here</Text>
+
+          <Text style={styles.emptyTitle}>
+            Your journey starts here
+          </Text>
+
           <Text style={styles.emptyText}>
             You haven't created any goals yet. Add your first goal above
             and start tracking your progress.
@@ -384,7 +441,10 @@ export default function GoalsScreen({
             <View key={goal.id} style={styles.goalCard}>
               <View style={styles.goalTop}>
                 <View style={styles.goalTitleArea}>
-                  <Text style={styles.goalTitle}>{goal.title}</Text>
+                  <Text style={styles.goalTitle}>
+                    {goal.title}
+                  </Text>
+
                   {!!goal.description && (
                     <Text style={styles.description}>
                       {goal.description}
@@ -395,7 +455,10 @@ export default function GoalsScreen({
                 <View
                   style={[
                     styles.statusBadge,
-                    { backgroundColor: getStatusColor(goal) + '18' },
+                    {
+                      backgroundColor:
+                        getStatusColor(goal) + '18',
+                    },
                   ]}
                 >
                   <Text
@@ -410,7 +473,10 @@ export default function GoalsScreen({
               </View>
 
               <View style={styles.progressInfo}>
-                <Text style={styles.progressLabel}>Your progress</Text>
+                <Text style={styles.progressLabel}>
+                  Your progress
+                </Text>
+
                 <Text style={styles.progressPercentage}>
                   {currentProgress}%
                 </Text>
@@ -431,6 +497,7 @@ export default function GoalsScreen({
               {!!goal.target_date && (
                 <View style={styles.dateRow}>
                   <Text style={styles.dateIcon}>📅</Text>
+
                   <Text style={styles.dateText}>
                     Target date: {goal.target_date}
                   </Text>
@@ -635,13 +702,18 @@ const createStyles = c =>
       color: c.text,
       marginBottom: 8,
     },
+    required: {
+      color: c.danger,
+      fontSize: 15,
+      fontWeight: '800',
+    },
     input: {
       backgroundColor: c.input,
       borderWidth: 1,
       borderColor: c.border,
       paddingHorizontal: 14,
       paddingVertical: 13,
-      borderRadius: 11,
+      borderRadius: 13,
       color: c.text,
       fontSize: 14,
       marginBottom: 17,
@@ -654,7 +726,7 @@ const createStyles = c =>
     createButton: {
       backgroundColor: c.accent,
       padding: 15,
-      borderRadius: 12,
+      borderRadius: 14,
       alignItems: 'center',
       marginTop: 3,
     },
@@ -684,7 +756,7 @@ const createStyles = c =>
     },
     goalCard: {
       backgroundColor: c.card,
-      borderRadius: 17,
+      borderRadius: 20,
       padding: 20,
       borderWidth: 1,
       borderColor: c.border,
@@ -762,7 +834,7 @@ const createStyles = c =>
       borderColor: c.border,
       paddingVertical: 9,
       paddingHorizontal: 14,
-      borderRadius: 9,
+      borderRadius: 12,
     },
     adjustText: {
       color: c.text,
@@ -773,7 +845,7 @@ const createStyles = c =>
       backgroundColor: c.accentLight,
       paddingVertical: 10,
       paddingHorizontal: 14,
-      borderRadius: 9,
+      borderRadius: 12,
     },
     adjustTextPrimary: {
       color: c.accent,
@@ -794,7 +866,7 @@ const createStyles = c =>
     },
     emptyCard: {
       backgroundColor: c.card,
-      borderRadius: 17,
+      borderRadius: 20,
       padding: 30,
       alignItems: 'center',
       borderWidth: 1,

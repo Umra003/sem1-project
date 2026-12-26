@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -207,8 +206,19 @@ export default function App() {
 
   // LOGIN
   const handleLogin = async () => {
-    if (!loginEmail.trim() || !loginPassword) {
-      setLoginMessage('Please enter your email and password.');
+    const cleanedEmail = loginEmail.trim().toLowerCase();
+
+    // Check that both fields are filled in
+    if (!cleanedEmail || !loginPassword.trim()) {
+      setLoginMessage('Email address and password are both required.');
+      return;
+    }
+
+    // Validate email format
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(cleanedEmail)) {
+      setLoginMessage('Please enter a valid email address.');
       return;
     }
 
@@ -216,7 +226,7 @@ export default function App() {
     setLoginMessage('');
 
     try {
-      const username = loginEmail.trim().toLowerCase().split('@')[0];
+      const username = cleanedEmail.split('@')[0];
 
       const response = await fetch(`${API_URL}/api/token/`, {
         method: 'POST',
@@ -486,7 +496,9 @@ export default function App() {
             Your plans and progress are waiting for you.
           </Text>
 
-          <Text style={styles.inputLabel}>Email address</Text>
+          <Text style={styles.inputLabel}>
+            Email address <Text style={styles.requiredMark}>*</Text>
+          </Text>
           <TextInput
             style={styles.input}
             placeholder="you@example.com"
@@ -495,10 +507,15 @@ export default function App() {
             autoCapitalize="none"
             autoCorrect={false}
             value={loginEmail}
-            onChangeText={setLoginEmail}
+            onChangeText={(value) => {
+              setLoginEmail(value);
+              setLoginMessage('');
+            }}
           />
 
-          <Text style={styles.inputLabel}>Password</Text>
+          <Text style={styles.inputLabel}>
+            Password <Text style={styles.requiredMark}>*</Text>
+          </Text>
           <View style={styles.passwordWrapper}>
             <TextInput
               style={styles.passwordInput}
@@ -508,7 +525,10 @@ export default function App() {
               autoCapitalize="none"
               autoCorrect={false}
               value={loginPassword}
-              onChangeText={setLoginPassword}
+              onChangeText={(value) => {
+                setLoginPassword(value);
+                setLoginMessage('');
+              }}
             />
             <TouchableOpacity
               onPress={() => setShowLoginPassword(!showLoginPassword)}
@@ -1040,6 +1060,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 18,
     marginBottom: 8,
+  },
+  requiredMark: {
+    color: C.error,
+    fontWeight: 'bold',
   },
   input: {
     borderWidth: 1,

@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useCallback } from 'react';
+
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 
 import {
   View,
@@ -18,17 +19,52 @@ const REFRESH_API = 'http://127.0.0.1:8000/api/token/refresh/';
 const ACCESS_KEY = 'lifesync_access';
 const REFRESH_KEY = 'lifesync_refresh';
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const getLocalDate = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const formatDate = (value) => {
+  if (!value) return '—';
+
+  const [year, month, day] = value.split('-').map(Number);
+  const parsed = new Date(year, month - 1, day);
+
+  if (Number.isNaN(parsed.getTime())) return value;
+
+  return parsed.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
 export default function CalendarScreen({
   accessToken,
   onBack,
   darkMode = false,
 }) {
   const [events, setEvents] = useState([]);
+
+  const [monthDate, setMonthDate] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+
+  const [selectedDate, setSelectedDate] = useState(getLocalDate());
+  const [showForm, setShowForm] = useState(false);
+
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(getLocalDate());
   const [time, setTime] = useState('');
   const [location, setLocation] = useState('');
+
+  const [search, setSearch] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -44,27 +80,38 @@ export default function CalendarScreen({
         border: '#303247',
         accent: '#A58BFA',
         soft: '#29263B',
+        todayBg: '#302747',
+        eventBg: '#302747',
+        eventText: '#C9B8FF',
         danger: '#FF7185',
         dangerBg: '#39232D',
         success: '#66D9A5',
+        headerBg: '#211D31',
       }
     : {
-        background: '#F7F5FC',
+        background: '#F8F7FC',
         card: '#FFFFFF',
-        input: '#F7F5FC',
-        text: '#302944',
-        muted: '#898397',
-        border: '#E9E3F5',
-        accent: '#7654C8',
-        soft: '#F0EDF7',
-        danger: '#D95365',
+        input: '#FCFAFD',
+        text: '#29233A',
+        muted: '#817A8D',
+        border: '#E9E3F0',
+        accent: '#7046A5',
+        soft: '#EEE7F7',
+        todayBg: '#F7F1FC',
+        eventBg: '#EEE7F7',
+        eventText: '#7046A5',
+        danger: '#DF6475',
         dangerBg: '#FDECEF',
         success: '#249B70',
+        headerBg: '#F5F1FA',
       };
 
   const styles = createStyles(colors);
 
-  // GET ACCESS TOKEN
+  const today = getLocalDate();
+
+  // AUTHENTICATION
+
   const getToken = async () => {
     const storedToken = await AsyncStorage.getItem(ACCESS_KEY);
     const token = storedToken || accessToken;
@@ -76,7 +123,6 @@ export default function CalendarScreen({
     return token;
   };
 
-  // REFRESH ACCESS TOKEN
   const refreshToken = async () => {
     const refresh = await AsyncStorage.getItem(REFRESH_KEY);
 
@@ -108,7 +154,6 @@ export default function CalendarScreen({
     return data.access;
   };
 
-  // COMMON API REQUEST
   const apiRequest = async (url, options = {}) => {
     let token = await getToken();
 
@@ -133,17 +178,15 @@ export default function CalendarScreen({
   };
 
   // LOAD EVENTS
+
   const loadEvents = useCallback(async () => {
     setLoading(true);
-    setMessage('');
 
     try {
       const response = await apiRequest(API);
 
       if (!response.ok) {
-        throw new Error(
-          `Unable to load events. Status: ${response.status}`
-        );
+        throw new Error(`Unable to load events. Status: ${response.status}`);
       }
 
       const data = await response.json();
@@ -167,10 +210,104 @@ export default function CalendarScreen({
     loadEvents();
   }, [loadEvents]);
 
+  // MONTH NAVIGATION
+
+  const changeMonth = (amount) => {
+    setMonthDate((previous) =>
+      new Date(
+        previous.getFullYear(),
+        previous.getMonth() + amount,
+        1
+      )
+    );
+  };
+
+  const monthLabel = monthDate.toLocaleDateString('en-IN', {
+    month: 'long',
+    year: 'numeric',
+  });
+
+  // BUILD CALENDAR DAYS
+
+  const calendarDays = useMemo(() => {
+    const year = monthDate.getFullYear();
+    const month = monthDate.getMonth();
+
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const cells = [];
+
+    for (let i = 0; i < firstDay; i++) {
+      cells.push(null);
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const cellDate = getLocalDate(new Date(year, month, day));
+      cells.push({
+        day,
+        date: cellDate,
+      });
+    }
+
+    while (cells.length % 7 !== 0) {
+      cells.push(null);
+    }
+
+    return cells;
+  }, [monthDate]);
+
+  const getEventsForDate = (dateValue) => {
+    return events.filter(
+      (event) => event.event_date === dateValue
+    );
+  };
+
+  // UPCOMING EVENTS
+
+  const upcomingEvents = useMemo(() => {
+    return [...events]
+      .filter((event) => event.event_date >= today)
+      .filter((event) => {
+        const searchText = [
+          event.title,
+          event.description,
+          event.location,
+        ]
+          .join(' ')
+          .toLowerCase();
+
+        return searchText.includes(search.toLowerCase());
+      })
+      .sort((a, b) => {
+        const first = `${a.event_date || ''} ${a.event_time || ''}`;
+        const second = `${b.event_date || ''} ${b.event_time || ''}`;
+
+        return first.localeCompare(second);
+      });
+  }, [events, search, today]);
+
   // ADD EVENT
+
   const addEvent = async () => {
     if (!title.trim() || !date.trim()) {
       setMessage('Please enter an event title and date.');
+      return;
+    }
+
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(date.trim()) ||
+      Number.isNaN(new Date(`${date.trim()}T00:00:00`).getTime())
+    ) {
+      setMessage('Please enter a valid date in YYYY-MM-DD format.');
+      return;
+    }
+
+    if (
+      time.trim() &&
+      !/^([01]\d|2[0-3]):[0-5]\d$/.test(time.trim())
+    ) {
+      setMessage('Please enter time in HH:MM format.');
       return;
     }
 
@@ -195,11 +332,18 @@ export default function CalendarScreen({
         return;
       }
 
+      const savedDate = date.trim();
+
       setTitle('');
       setDescription('');
       setTime('');
       setLocation('');
-      setDate(new Date().toISOString().slice(0, 10));
+      setDate(today);
+      setSelectedDate(savedDate);
+      setShowForm(false);
+
+      const [year, month] = savedDate.split('-').map(Number);
+      setMonthDate(new Date(year, month - 1, 1));
 
       setMessage('Event added successfully!');
 
@@ -213,6 +357,7 @@ export default function CalendarScreen({
   };
 
   // DELETE EVENT
+
   const deleteEvent = async (id) => {
     setDeletingId(id);
     setMessage('');
@@ -227,8 +372,8 @@ export default function CalendarScreen({
         return;
       }
 
-      setEvents((previousEvents) =>
-        previousEvents.filter((event) => event.id !== id)
+      setEvents((previous) =>
+        previous.filter((event) => event.id !== id)
       );
 
       setMessage('Event deleted successfully.');
@@ -240,503 +385,1098 @@ export default function CalendarScreen({
     }
   };
 
-  // SORT EVENTS
-  const sortedEvents = [...events].sort((a, b) => {
-    const first = `${a.event_date || ''} ${a.event_time || ''}`;
-    const second = `${b.event_date || ''} ${b.event_time || ''}`;
+  // SELECT CALENDAR DATE
 
-    return first.localeCompare(second);
-  });
-
-  // FORMAT DATE
-  const formatDate = (value) => {
-    if (!value) return 'Date not available';
-
-    const parsed = new Date(`${value}T00:00:00`);
-
-    if (Number.isNaN(parsed.getTime())) {
-      return value;
-    }
-
-    return parsed.toLocaleDateString('en-IN', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
+  const selectCalendarDate = (dayDate) => {
+    setSelectedDate(dayDate);
+    setDate(dayDate);
   };
 
   return (
     <ScrollView
       style={styles.page}
       contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
     >
-      <TouchableOpacity onPress={onBack} style={styles.backButton}>
-        <Text style={styles.back}>← Back to Dashboard</Text>
-      </TouchableOpacity>
+      {/* TOP NAVIGATION */}
 
-      <Text style={styles.heading}>My Calendar</Text>
+      <View style={styles.topNavigation}>
+        <View style={styles.breadcrumb}>
+          <TouchableOpacity onPress={onBack}>
+            <Text style={styles.breadcrumbMuted}>Workspace</Text>
+          </TouchableOpacity>
 
-      <Text style={styles.subtitle}>
-        Organise your important dates and upcoming events.
-      </Text>
+          <Text style={styles.breadcrumbSlash}>/</Text>
+          <Text style={styles.breadcrumbActive}>Calendar</Text>
+        </View>
 
-      {/* ADD EVENT FORM */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>＋ Schedule an Event</Text>
+        <View style={styles.topRight}>
+          <View style={styles.searchBox}>
+            <Text style={styles.searchIcon}>⌕</Text>
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search calendar..."
+              placeholderTextColor={colors.muted}
+              value={search}
+              onChangeText={setSearch}
+            />
+          </View>
+        </View>
+      </View>
 
-        <Text style={styles.label}>Event title *</Text>
+      {/* PAGE HEADER */}
 
-        <TextInput
-          style={styles.input}
-          placeholder="Enter event title"
-          placeholderTextColor={colors.muted}
-          value={title}
-          onChangeText={setTitle}
-        />
-
-        <Text style={styles.label}>Event date *</Text>
-
-        <TextInput
-          style={styles.input}
-          placeholder="YYYY-MM-DD"
-          placeholderTextColor={colors.muted}
-          value={date}
-          onChangeText={setDate}
-        />
-
-        <Text style={styles.label}>Event time</Text>
-
-        <TextInput
-          style={styles.input}
-          placeholder="HH:MM (e.g. 14:30)"
-          placeholderTextColor={colors.muted}
-          value={time}
-          onChangeText={setTime}
-        />
-
-        <Text style={styles.label}>Location</Text>
-
-        <TextInput
-          style={styles.input}
-          placeholder="Enter location"
-          placeholderTextColor={colors.muted}
-          value={location}
-          onChangeText={setLocation}
-        />
-
-        <Text style={styles.label}>Description</Text>
-
-        <TextInput
-          style={[styles.input, styles.descriptionInput]}
-          placeholder="Add event details..."
-          placeholderTextColor={colors.muted}
-          value={description}
-          onChangeText={setDescription}
-          multiline
-          textAlignVertical="top"
-        />
+      <View style={styles.pageHeader}>
+        <View>
+          <Text style={styles.heading}>Calendar</Text>
+          <Text style={styles.subtitle}>
+            Plan your days and keep upcoming events in view.
+          </Text>
+        </View>
 
         <TouchableOpacity
-          style={[
-            styles.addButton,
-            saving && styles.disabledButton,
-          ]}
-          onPress={addEvent}
-          disabled={saving}
+          style={styles.addButton}
+          onPress={() => {
+            setShowForm(!showForm);
+            setMessage('');
+          }}
         >
-          {saving ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.addButtonText}>
-              ＋ Add Event
-            </Text>
-          )}
+          <Text style={styles.addButtonText}>
+            {showForm ? '✕ Close' : '＋ Add Event'}
+          </Text>
         </TouchableOpacity>
+      </View>
 
-        {!!message && (
-          <Text
-            style={[
-              styles.message,
-              message.toLowerCase().includes('successfully')
-                ? styles.successMessage
-                : styles.errorMessage,
-            ]}
+      {/* ADD EVENT FORM */}
+
+      {showForm && (
+        <View style={styles.formCard}>
+          <Text style={styles.formTitle}>Create a new event</Text>
+          <Text style={styles.formSubtitle}>
+            Enter the details of your scheduled activity.
+          </Text>
+
+          <Text style={styles.label}>Event title *</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter event title"
+            placeholderTextColor={colors.muted}
+            value={title}
+            onChangeText={setTitle}
+          />
+
+          <View style={styles.formRow}>
+            <View style={styles.formColumn}>
+              <Text style={styles.label}>Date *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor={colors.muted}
+                value={date}
+                onChangeText={setDate}
+              />
+            </View>
+
+            <View style={styles.formColumn}>
+              <Text style={styles.label}>Time</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="HH:MM"
+                placeholderTextColor={colors.muted}
+                value={time}
+                onChangeText={setTime}
+              />
+            </View>
+          </View>
+
+          <Text style={styles.label}>Location</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter location"
+            placeholderTextColor={colors.muted}
+            value={location}
+            onChangeText={setLocation}
+          />
+
+          <Text style={styles.label}>Description</Text>
+          <TextInput
+            style={[styles.input, styles.descriptionInput]}
+            placeholder="Add event details..."
+            placeholderTextColor={colors.muted}
+            value={description}
+            onChangeText={setDescription}
+            multiline
+            textAlignVertical="top"
+          />
+
+          <TouchableOpacity
+            style={[styles.saveButton, saving && styles.disabledButton]}
+            onPress={addEvent}
+            disabled={saving}
           >
-            {message}
+            {saving ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.saveButtonText}>Save Event</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {!!message && (
+        <Text
+          style={[
+            styles.message,
+            message.toLowerCase().includes('successfully')
+              ? styles.successMessage
+              : styles.errorMessage,
+          ]}
+        >
+          {message}
+        </Text>
+      )}
+
+      {/* MONTHLY CALENDAR */}
+
+      <View style={styles.calendarCard}>
+        <View style={styles.calendarHeader}>
+          <Text style={styles.monthTitle}>{monthLabel}</Text>
+
+          <View style={styles.monthControls}>
+            <TouchableOpacity
+              style={styles.monthButton}
+              onPress={() => changeMonth(-1)}
+            >
+              <Text style={styles.monthArrow}>‹</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.monthButton}
+              onPress={() => changeMonth(1)}
+            >
+              <Text style={styles.monthArrow}>›</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* WEEKDAY HEADINGS */}
+
+        <View style={styles.weekHeader}>
+          {WEEKDAYS.map((weekday) => (
+            <View key={weekday} style={styles.weekdayCell}>
+              <Text style={styles.weekdayText}>{weekday}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* CALENDAR GRID */}
+
+        <View style={styles.calendarGrid}>
+          {calendarDays.map((cell, index) => {
+            if (!cell) {
+              return (
+                <View
+                  key={`empty-${index}`}
+                  style={styles.emptyDayCell}
+                />
+              );
+            }
+
+            const dayEvents = getEventsForDate(cell.date);
+            const isToday = cell.date === today;
+            const isSelected = cell.date === selectedDate;
+
+            return (
+              <TouchableOpacity
+                key={cell.date}
+                style={[
+                  styles.dayCell,
+                  isToday && styles.todayCell,
+                  isSelected && styles.selectedCell,
+                ]}
+                onPress={() => selectCalendarDate(cell.date)}
+                activeOpacity={0.75}
+              >
+                <View style={styles.dayNumberRow}>
+                  <Text
+                    style={[
+                      styles.dayNumber,
+                      isToday && styles.todayNumber,
+                      isSelected && styles.selectedNumber,
+                    ]}
+                  >
+                    {cell.day}
+                  </Text>
+
+                  {dayEvents.length > 0 && (
+                    <View style={styles.eventDot} />
+                  )}
+                </View>
+
+                <View style={styles.dayEvents}>
+                  {dayEvents.slice(0, 2).map((event) => (
+                    <View
+                      key={event.id}
+                      style={styles.eventChip}
+                    >
+                      <Text
+                        style={styles.eventChipText}
+                        numberOfLines={1}
+                      >
+                        {event.title}
+                      </Text>
+                    </View>
+                  ))}
+
+                  {dayEvents.length > 2 && (
+                    <Text style={styles.moreEvents}>
+                      +{dayEvents.length - 2} more
+                    </Text>
+                  )}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <View style={styles.calendarFooter}>
+          <TouchableOpacity
+            onPress={() => {
+              const now = new Date();
+              setMonthDate(new Date(now.getFullYear(), now.getMonth(), 1));
+              setSelectedDate(today);
+              setDate(today);
+            }}
+          >
+            <Text style={styles.todayLink}>Go to today</Text>
+          </TouchableOpacity>
+
+          <Text style={styles.calendarHint}>
+            Select a date to view its events.
           </Text>
-        )}
+        </View>
       </View>
 
-      {/* EVENTS LIST */}
-      <View style={styles.sectionHeader}>
+      {/* SELECTED DATE EVENTS */}
+
+      <View style={styles.selectedSection}>
         <View>
-          <Text style={styles.sectionTitle}>Upcoming Events</Text>
+          <Text style={styles.sectionTitle}>Selected Date</Text>
           <Text style={styles.sectionSubtitle}>
-            Your scheduled activities
+            {formatDate(selectedDate)}
           </Text>
         </View>
 
-        <View style={styles.countBadge}>
-          <Text style={styles.countText}>{events.length}</Text>
-        </View>
+        <TouchableOpacity
+          style={styles.smallAddButton}
+          onPress={() => {
+            setDate(selectedDate);
+            setShowForm(true);
+          }}
+        >
+          <Text style={styles.smallAddText}>＋ Add here</Text>
+        </TouchableOpacity>
       </View>
 
-      {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.accent} />
-          <Text style={styles.loadingText}>Loading your events...</Text>
-        </View>
-      ) : sortedEvents.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyIcon}>📅</Text>
-          <Text style={styles.emptyTitle}>No events yet</Text>
-          <Text style={styles.emptyText}>
-            Your scheduled events will appear here.
-            Add your first event above!
+      {getEventsForDate(selectedDate).length === 0 ? (
+        <View style={styles.noSelectedEvents}>
+          <Text style={styles.noSelectedText}>
+            No events scheduled for this date.
           </Text>
         </View>
       ) : (
-        sortedEvents.map((event) => (
-          <View key={event.id} style={styles.eventCard}>
-            <View style={styles.eventTop}>
-              <View style={styles.eventIconBox}>
-                <Text style={styles.eventIcon}>📅</Text>
-              </View>
+        getEventsForDate(selectedDate).map((event) => (
+          <View key={event.id} style={styles.selectedEventCard}>
+            <View style={styles.selectedEventMain}>
+              <Text style={styles.selectedEventTitle}>{event.title}</Text>
 
-              <View style={styles.eventMain}>
-                <Text style={styles.eventTitle}>
-                  {event.title}
+              {!!event.event_time && (
+                <Text style={styles.selectedEventDetail}>
+                  ◷ {event.event_time}
                 </Text>
+              )}
 
-                <Text style={styles.eventDate}>
-                  {formatDate(event.event_date)}
+              {!!event.location && (
+                <Text style={styles.selectedEventDetail}>
+                  ⌖ {event.location}
                 </Text>
-              </View>
+              )}
 
-              <TouchableOpacity
-                style={styles.deleteButton}
-                onPress={() => deleteEvent(event.id)}
-                disabled={deletingId === event.id}
-              >
-                {deletingId === event.id ? (
-                  <ActivityIndicator
-                    size="small"
-                    color={colors.danger}
-                  />
-                ) : (
-                  <Text style={styles.deleteText}>Delete</Text>
-                )}
-              </TouchableOpacity>
+              {!!event.description && (
+                <Text style={styles.selectedEventDescription}>
+                  {event.description}
+                </Text>
+              )}
             </View>
 
-            {!!event.event_time && (
-              <View style={styles.detailRow}>
-                <Text style={styles.detailIcon}>🕒</Text>
-                <Text style={styles.detailText}>
-                  {event.event_time}
-                </Text>
-              </View>
-            )}
-
-            {!!event.location && (
-              <View style={styles.detailRow}>
-                <Text style={styles.detailIcon}>📍</Text>
-                <Text style={styles.detailText}>
-                  {event.location}
-                </Text>
-              </View>
-            )}
-
-            {!!event.description && (
-              <Text style={styles.eventDescription}>
-                {event.description}
-              </Text>
-            )}
+            <TouchableOpacity
+              style={styles.deleteButton}
+              onPress={() => deleteEvent(event.id)}
+              disabled={deletingId === event.id}
+            >
+              {deletingId === event.id ? (
+                <ActivityIndicator size="small" color={colors.danger} />
+              ) : (
+                <Text style={styles.deleteText}>Delete</Text>
+              )}
+            </TouchableOpacity>
           </View>
         ))
       )}
+
+      {/* UPCOMING EVENTS TABLE */}
+
+      <View style={styles.upcomingCard}>
+        <View style={styles.upcomingHeader}>
+          <View>
+            <Text style={styles.sectionTitle}>Upcoming Events</Text>
+            <Text style={styles.sectionSubtitle}>
+              Your next scheduled activities
+            </Text>
+          </View>
+
+          <View style={styles.upcomingCount}>
+            <Text style={styles.upcomingCountText}>
+              {upcomingEvents.length}
+            </Text>
+          </View>
+        </View>
+
+        {loading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={colors.accent} />
+            <Text style={styles.loadingText}>Loading events...</Text>
+          </View>
+        ) : upcomingEvents.length === 0 ? (
+          <View style={styles.emptyUpcoming}>
+            <Text style={styles.emptyUpcomingIcon}>📅</Text>
+            <Text style={styles.emptyUpcomingTitle}>
+              No upcoming events
+            </Text>
+            <Text style={styles.emptyUpcomingText}>
+              Add an event to see it listed here.
+            </Text>
+          </View>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View style={styles.table}>
+              {/* TABLE HEADER */}
+
+              <View style={styles.tableHeader}>
+                <Text style={[styles.tableHeading, styles.eventColumn]}>
+                  Event
+                </Text>
+                <Text style={[styles.tableHeading, styles.dateColumn]}>
+                  Date
+                </Text>
+                <Text style={[styles.tableHeading, styles.timeColumn]}>
+                  Start
+                </Text>
+                <Text style={[styles.tableHeading, styles.locationColumn]}>
+                  Location
+                </Text>
+                <Text style={[styles.tableHeading, styles.actionColumn]}>
+                  Actions
+                </Text>
+              </View>
+
+              {/* TABLE ROWS */}
+
+              {upcomingEvents.map((event) => (
+                <View key={event.id} style={styles.tableRow}>
+                  <View style={styles.eventColumn}>
+                    <Text style={styles.tableEventTitle} numberOfLines={1}>
+                      {event.title}
+                    </Text>
+                  </View>
+
+                  <View style={styles.dateColumn}>
+                    <Text style={styles.tableText}>
+                      {formatDate(event.event_date)}
+                    </Text>
+                  </View>
+
+                  <View style={styles.timeColumn}>
+                    <Text style={styles.tableText}>
+                      {event.event_time || '—'}
+                    </Text>
+                  </View>
+
+                  <View style={styles.locationColumn}>
+                    <Text style={styles.tableText} numberOfLines={1}>
+                      {event.location || '—'}
+                    </Text>
+                  </View>
+
+                  <View style={[styles.actionColumn, styles.actionButtons]}>
+                    <TouchableOpacity
+                      onPress={() => {
+                        selectCalendarDate(event.event_date);
+                        const [year, month] = event.event_date.split('-').map(Number);
+                        setMonthDate(new Date(year, month - 1, 1));
+                      }}
+                      style={styles.viewAction}
+                    >
+                      <Text style={styles.viewActionText}>View</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={() => deleteEvent(event.id)}
+                      disabled={deletingId === event.id}
+                      style={styles.tableDelete}
+                    >
+                      {deletingId === event.id ? (
+                        <ActivityIndicator size="small" color={colors.danger} />
+                      ) : (
+                        <Text style={styles.tableDeleteText}>Delete</Text>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+        )}
+      </View>
+
+      <Text style={styles.footerText}>
+        LifeSync  ·  Personal Digital Life Dashboard
+      </Text>
     </ScrollView>
   );
 }
 
-// STYLES
-const createStyles = (colors) =>
+const createStyles = (c) =>
   StyleSheet.create({
     page: {
       flex: 1,
-      backgroundColor: colors.background,
+      backgroundColor: c.background,
     },
 
     content: {
-      padding: 22,
-      paddingBottom: 50,
-      maxWidth: 1100,
+      paddingHorizontal: 24,
+      paddingTop: 18,
+      paddingBottom: 45,
       width: '100%',
+      maxWidth: 1200,
       alignSelf: 'center',
     },
 
-    backButton: {
-      alignSelf: 'flex-start',
-      marginBottom: 22,
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-      backgroundColor: colors.soft,
-      borderRadius: 10,
+    topNavigation: {
+      minHeight: 43,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 18,
+      gap: 15,
     },
 
-    back: {
-      color: colors.accent,
-      fontSize: 14,
-      fontWeight: '700',
+    breadcrumb: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
     },
 
-    heading: {
-      color: colors.text,
-      fontSize: 30,
-      fontWeight: '800',
-      marginBottom: 7,
+    breadcrumbMuted: {
+      color: c.muted,
+      fontSize: 12,
     },
 
-    subtitle: {
-      color: colors.muted,
-      fontSize: 14,
-      marginBottom: 25,
-      lineHeight: 21,
-    },
-
-    card: {
-      backgroundColor: colors.card,
-      padding: 22,
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: colors.border,
-      marginBottom: 30,
-    },
-
-    cardTitle: {
-      color: colors.text,
-      fontSize: 19,
-      fontWeight: '800',
-      marginBottom: 20,
-    },
-
-    label: {
-      color: colors.text,
+    breadcrumbSlash: {
+      color: c.muted,
       fontSize: 13,
-      fontWeight: '700',
-      marginBottom: 8,
-      marginTop: 13,
     },
 
-    input: {
-      backgroundColor: colors.input,
+    breadcrumbActive: {
+      color: c.text,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+
+    topRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+
+    searchBox: {
+      width: 210,
+      height: 38,
+      backgroundColor: c.card,
       borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 11,
-      paddingHorizontal: 14,
-      paddingVertical: 13,
-      fontSize: 14,
-      color: colors.text,
+      borderColor: c.border,
+      borderRadius: 9,
+      paddingHorizontal: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+
+    searchIcon: {
+      fontSize: 20,
+      color: c.muted,
+      marginRight: 7,
+    },
+
+    searchInput: {
+      flex: 1,
+      color: c.text,
+      fontSize: 11,
       outlineStyle: 'none',
     },
 
-    descriptionInput: {
-      minHeight: 95,
-      textAlignVertical: 'top',
+    pageHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 22,
+      gap: 12,
+    },
+
+    heading: {
+      color: c.text,
+      fontSize: 29,
+      fontWeight: '800',
+    },
+
+    subtitle: {
+      color: c.muted,
+      fontSize: 12,
+      marginTop: 5,
     },
 
     addButton: {
-      backgroundColor: colors.accent,
-      paddingVertical: 15,
-      borderRadius: 12,
+      backgroundColor: c.accent,
+      paddingHorizontal: 17,
+      paddingVertical: 12,
+      borderRadius: 9,
       alignItems: 'center',
       justifyContent: 'center',
-      marginTop: 22,
+    },
+
+    addButtonText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '800',
+    },
+
+    formCard: {
+      backgroundColor: c.card,
+      borderRadius: 13,
+      borderWidth: 1,
+      borderColor: c.border,
+      padding: 21,
+      marginBottom: 22,
+    },
+
+    formTitle: {
+      color: c.text,
+      fontSize: 17,
+      fontWeight: '800',
+    },
+
+    formSubtitle: {
+      color: c.muted,
+      fontSize: 12,
+      marginTop: 5,
+      marginBottom: 8,
+    },
+
+    label: {
+      color: c.text,
+      fontSize: 12,
+      fontWeight: '700',
+      marginTop: 13,
+      marginBottom: 7,
+    },
+
+    input: {
+      backgroundColor: c.input,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 11,
+      color: c.text,
+      fontSize: 12,
+      outlineStyle: 'none',
+    },
+
+    formRow: {
+      flexDirection: 'row',
+      gap: 13,
+    },
+
+    formColumn: {
+      flex: 1,
+      minWidth: 0,
+    },
+
+    descriptionInput: {
+      minHeight: 75,
+      textAlignVertical: 'top',
+    },
+
+    saveButton: {
+      backgroundColor: c.accent,
+      paddingVertical: 13,
+      borderRadius: 9,
+      alignItems: 'center',
+      marginTop: 19,
+    },
+
+    saveButtonText: {
+      color: '#FFFFFF',
+      fontSize: 13,
+      fontWeight: '800',
     },
 
     disabledButton: {
       opacity: 0.6,
     },
 
-    addButtonText: {
-      color: '#FFFFFF',
-      fontSize: 15,
-      fontWeight: '800',
-    },
-
     message: {
-      fontSize: 13,
-      marginTop: 15,
-      lineHeight: 20,
+      fontSize: 12,
+      marginBottom: 15,
     },
 
     successMessage: {
-      color: colors.success,
+      color: c.success,
     },
 
     errorMessage: {
-      color: colors.danger,
+      color: c.danger,
     },
 
-    sectionHeader: {
+    calendarCard: {
+      backgroundColor: c.card,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: c.border,
+      padding: 13,
+      marginBottom: 22,
+    },
+
+    calendarHeader: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: 17,
+      paddingHorizontal: 3,
+      paddingVertical: 4,
+      marginBottom: 14,
     },
 
-    sectionTitle: {
-      color: colors.text,
-      fontSize: 21,
+    monthTitle: {
+      color: c.text,
+      fontSize: 16,
       fontWeight: '800',
     },
 
-    sectionSubtitle: {
-      color: colors.muted,
-      fontSize: 13,
-      marginTop: 5,
+    monthControls: {
+      flexDirection: 'row',
+      gap: 7,
     },
 
-    countBadge: {
-      backgroundColor: colors.soft,
-      minWidth: 38,
-      height: 38,
-      borderRadius: 12,
+    monthButton: {
+      width: 32,
+      height: 32,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: 8,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 10,
+      backgroundColor: c.card,
     },
 
-    countText: {
-      color: colors.accent,
-      fontSize: 15,
-      fontWeight: '800',
+    monthArrow: {
+      color: c.text,
+      fontSize: 23,
+      lineHeight: 26,
     },
 
-    loadingContainer: {
-      alignItems: 'center',
-      padding: 35,
-    },
-
-    loadingText: {
-      color: colors.muted,
-      marginTop: 12,
-      fontSize: 13,
-    },
-
-    emptyCard: {
-      backgroundColor: colors.card,
-      borderRadius: 18,
-      padding: 35,
-      alignItems: 'center',
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-
-    emptyIcon: {
-      fontSize: 38,
-      marginBottom: 13,
-    },
-
-    emptyTitle: {
-      color: colors.text,
-      fontSize: 18,
-      fontWeight: '800',
-      marginBottom: 8,
-    },
-
-    emptyText: {
-      color: colors.muted,
-      textAlign: 'center',
-      fontSize: 13,
-      lineHeight: 20,
-    },
-
-    eventCard: {
-      backgroundColor: colors.card,
-      borderRadius: 16,
-      padding: 18,
-      marginBottom: 14,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-
-    eventTop: {
+    weekHeader: {
       flexDirection: 'row',
+      borderBottomWidth: 1,
+      borderBottomColor: c.border,
+      paddingBottom: 9,
+    },
+
+    weekdayCell: {
+      width: '14.2857%',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    weekdayText: {
+      color: c.text,
+      fontSize: 11,
+      fontWeight: '800',
+    },
+
+    calendarGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+    },
+
+    dayCell: {
+      width: '14.2857%',
+      minHeight: 83,
+      borderWidth: 0.6,
+      borderColor: c.border,
+      padding: 5,
+      backgroundColor: c.card,
+    },
+
+    emptyDayCell: {
+      width: '14.2857%',
+      minHeight: 83,
+      borderWidth: 0.6,
+      borderColor: c.border,
+      backgroundColor: c.card,
+    },
+
+    todayCell: {
+      backgroundColor: c.todayBg,
+      borderColor: c.accent,
+      borderWidth: 1.2,
+    },
+
+    selectedCell: {
+      borderColor: c.accent,
+      borderWidth: 1.5,
+    },
+
+    dayNumberRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 5,
+    },
+
+    dayNumber: {
+      color: c.text,
+      fontSize: 11,
+    },
+
+    todayNumber: {
+      color: c.accent,
+      fontWeight: '900',
+    },
+
+    selectedNumber: {
+      color: c.accent,
+      fontWeight: '900',
+    },
+
+    eventDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: c.accent,
+    },
+
+    dayEvents: {
+      gap: 3,
+    },
+
+    eventChip: {
+      backgroundColor: c.eventBg,
+      borderRadius: 4,
+      paddingHorizontal: 4,
+      paddingVertical: 4,
+    },
+
+    eventChipText: {
+      color: c.eventText,
+      fontSize: 9,
+      fontWeight: '600',
+    },
+
+    moreEvents: {
+      color: c.muted,
+      fontSize: 9,
+      marginTop: 2,
+    },
+
+    calendarFooter: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingTop: 12,
+      paddingHorizontal: 3,
+    },
+
+    todayLink: {
+      color: c.accent,
+      fontSize: 11,
+      fontWeight: '800',
+    },
+
+    calendarHint: {
+      color: c.muted,
+      fontSize: 10,
+    },
+
+    selectedSection: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
       alignItems: 'center',
       marginBottom: 12,
     },
 
-    eventIconBox: {
-      width: 43,
-      height: 43,
-      borderRadius: 13,
-      backgroundColor: colors.soft,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginRight: 12,
+    sectionTitle: {
+      color: c.text,
+      fontSize: 16,
+      fontWeight: '800',
     },
 
-    eventIcon: {
-      fontSize: 21,
+    sectionSubtitle: {
+      color: c.muted,
+      fontSize: 11,
+      marginTop: 4,
     },
 
-    eventMain: {
+    smallAddButton: {
+      backgroundColor: c.soft,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+    },
+
+    smallAddText: {
+      color: c.accent,
+      fontSize: 11,
+      fontWeight: '800',
+    },
+
+    noSelectedEvents: {
+      backgroundColor: c.card,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: 10,
+      padding: 17,
+      marginBottom: 22,
+    },
+
+    noSelectedText: {
+      color: c.muted,
+      fontSize: 12,
+    },
+
+    selectedEventCard: {
+      backgroundColor: c.card,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: 11,
+      padding: 15,
+      marginBottom: 10,
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+
+    selectedEventMain: {
       flex: 1,
     },
 
-    eventTitle: {
-      color: colors.text,
-      fontSize: 16,
+    selectedEventTitle: {
+      color: c.text,
+      fontSize: 14,
       fontWeight: '800',
-      marginBottom: 5,
+      marginBottom: 7,
     },
 
-    eventDate: {
-      color: colors.accent,
-      fontSize: 12,
-      fontWeight: '700',
+    selectedEventDetail: {
+      color: c.muted,
+      fontSize: 11,
+      marginTop: 4,
     },
 
-    deleteButton: {
-      backgroundColor: colors.dangerBg,
-      paddingHorizontal: 11,
-      paddingVertical: 8,
-      borderRadius: 9,
-    },
-
-    deleteText: {
-      color: colors.danger,
-      fontSize: 12,
-      fontWeight: '700',
-    },
-
-    detailRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
+    selectedEventDescription: {
+      color: c.muted,
+      fontSize: 11,
+      lineHeight: 18,
       marginTop: 8,
     },
 
-    detailIcon: {
+    deleteButton: {
+      backgroundColor: c.dangerBg,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+      borderRadius: 7,
+    },
+
+    deleteText: {
+      color: c.danger,
+      fontSize: 10,
+      fontWeight: '800',
+    },
+
+    upcomingCard: {
+      backgroundColor: c.card,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: c.border,
+      padding: 13,
+      marginTop: 5,
+    },
+
+    upcomingHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 15,
+    },
+
+    upcomingCount: {
+      backgroundColor: c.soft,
+      minWidth: 30,
+      height: 30,
+      borderRadius: 8,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 8,
+    },
+
+    upcomingCountText: {
+      color: c.accent,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+
+    table: {
+      minWidth: 780,
+      width: '100%',
+    },
+
+    tableHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: c.headerBg,
+      minHeight: 37,
+      borderRadius: 5,
+      paddingHorizontal: 8,
+    },
+
+    tableHeading: {
+      color: c.muted,
+      fontSize: 10,
+      fontWeight: '800',
+    },
+
+    eventColumn: {
+      width: 190,
+      paddingRight: 8,
+    },
+
+    dateColumn: {
+      width: 135,
+      paddingRight: 8,
+    },
+
+    timeColumn: {
+      width: 95,
+      paddingRight: 8,
+    },
+
+    locationColumn: {
+      width: 155,
+      paddingRight: 8,
+    },
+
+    actionColumn: {
+      width: 150,
+    },
+
+    tableRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: 48,
+      paddingHorizontal: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: c.border,
+    },
+
+    tableEventTitle: {
+      color: c.text,
+      fontSize: 11,
+      fontWeight: '600',
+    },
+
+    tableText: {
+      color: c.muted,
+      fontSize: 10,
+    },
+
+    actionButtons: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+
+    viewAction: {
+      backgroundColor: c.soft,
+      paddingHorizontal: 9,
+      paddingVertical: 6,
+      borderRadius: 6,
+    },
+
+    viewActionText: {
+      color: c.accent,
+      fontSize: 10,
+      fontWeight: '800',
+    },
+
+    tableDelete: {
+      backgroundColor: c.dangerBg,
+      paddingHorizontal: 9,
+      paddingVertical: 6,
+      borderRadius: 6,
+    },
+
+    tableDeleteText: {
+      color: c.danger,
+      fontSize: 10,
+      fontWeight: '800',
+    },
+
+    loadingContainer: {
+      padding: 35,
+      alignItems: 'center',
+    },
+
+    loadingText: {
+      color: c.muted,
+      fontSize: 11,
+      marginTop: 10,
+    },
+
+    emptyUpcoming: {
+      alignItems: 'center',
+      padding: 28,
+    },
+
+    emptyUpcomingIcon: {
+      fontSize: 29,
+      marginBottom: 9,
+    },
+
+    emptyUpcomingTitle: {
+      color: c.text,
       fontSize: 14,
-      marginRight: 9,
+      fontWeight: '800',
     },
 
-    detailText: {
-      color: colors.muted,
-      fontSize: 13,
-      flex: 1,
+    emptyUpcomingText: {
+      color: c.muted,
+      fontSize: 11,
+      marginTop: 6,
     },
 
-    eventDescription: {
-      color: colors.muted,
-      fontSize: 13,
-      lineHeight: 20,
-      marginTop: 12,
-      paddingTop: 12,
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
+    footerText: {
+      textAlign: 'center',
+      color: c.muted,
+      fontSize: 10,
+      marginTop: 24,
     },
   });
