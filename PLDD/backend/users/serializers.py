@@ -127,6 +127,13 @@ class PushSubscriptionSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
 
+        # Allow an existing endpoint to be updated.
+        extra_kwargs = {
+            'endpoint': {
+                'validators': [],
+            }
+        }
+
     def validate_subscription_info(self, value):
         if not isinstance(value, dict):
             raise serializers.ValidationError(
@@ -138,12 +145,19 @@ class PushSubscriptionSerializer(serializers.ModelSerializer):
                 'Subscription endpoint is required.'
             )
 
-        if not value.get('keys', {}).get('p256dh'):
+        keys = value.get('keys', {})
+
+        if not isinstance(keys, dict):
+            raise serializers.ValidationError(
+                'Subscription keys must be a valid object.'
+            )
+
+        if not keys.get('p256dh'):
             raise serializers.ValidationError(
                 'Subscription public key is missing.'
             )
 
-        if not value.get('keys', {}).get('auth'):
+        if not keys.get('auth'):
             raise serializers.ValidationError(
                 'Subscription authentication key is missing.'
             )
