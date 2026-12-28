@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 
 import {
@@ -14,42 +13,48 @@ import {
 const API_URL = 'http://127.0.0.1:8000/api/users/';
 
 const LIGHT = {
-  background: '#F8F7FC',
+  background: '#F4F7FA',
   sidebar: '#FFFFFF',
   card: '#FFFFFF',
-  border: '#EAE5F1',
-  primary: '#7046A5',
-  primaryLight: '#F0E9F8',
-  text: '#29233A',
-  muted: '#817A8D',
-  green: '#319B72',
-  greenLight: '#E8F5EF',
-  orange: '#D18A45',
-  orangeLight: '#FBF1E6',
-  pink: '#C66D98',
-  pinkLight: '#F8EAF1',
-  blue: '#6489CE',
-  blueLight: '#EAF0FB',
+  border: '#E2E8F0',
+  primary: '#123B50',
+  primaryLight: '#E5EEF2',
+  accent: '#0D9488',
+  accentLight: '#DDF4F0',
+  text: '#172B3A',
+  muted: '#64748B',
+  green: '#16845D',
+  greenLight: '#E2F3EA',
+  orange: '#C27A32',
+  orangeLight: '#FBF0E2',
+  pink: '#C45B78',
+  pinkLight: '#F9E9EE',
+  blue: '#4779B8',
+  blueLight: '#E8F0FA',
+  welcomeLogoText: '#FFFFFF',
 };
 
 const DARK = {
   ...LIGHT,
-  background: '#151321',
-  sidebar: '#1D192A',
-  card: '#211D30',
-  border: '#393148',
-  primary: '#B99AE8',
-  primaryLight: '#382B4D',
-  text: '#F5F0FA',
-  muted: '#B0A8BB',
-  green: '#70C9A3',
-  greenLight: '#243D35',
-  orange: '#E5AD76',
-  orangeLight: '#443326',
-  pink: '#E49ABC',
-  pinkLight: '#412B3A',
-  blue: '#91B0EA',
-  blueLight: '#293750',
+  background: '#111B27',
+  sidebar: '#162331',
+  card: '#1C2A38',
+  border: '#344456',
+  primary: '#2DD4BF',
+  primaryLight: '#173E43',
+  accent: '#2DD4BF',
+  accentLight: '#173E43',
+  text: '#F1F5F9',
+  muted: '#A8B7C7',
+  green: '#65D6A4',
+  greenLight: '#1D4038',
+  orange: '#F2B66D',
+  orangeLight: '#453725',
+  pink: '#F19AB0',
+  pinkLight: '#452C38',
+  blue: '#8DB8F0',
+  blueLight: '#263C55',
+  welcomeLogoText: '#102D35',
 };
 
 const getItems = (data) => {
@@ -878,7 +883,7 @@ export default function DashboardScreen({
 
         {loading ? (
           <View style={styles.statusBox}>
-            <ActivityIndicator color={theme.primary} />
+            <ActivityIndicator color={theme.accent} />
             <Text style={styles.statusText}>
               Loading your dashboard...
             </Text>
@@ -1070,7 +1075,7 @@ export default function DashboardScreen({
                       style={[
                         styles.barDayLabel,
                         day.isToday && {
-                          color: theme.primary,
+                          color: theme.accent,
                           fontWeight: '800',
                         },
                       ]}
@@ -1533,7 +1538,7 @@ function createStyles(T) {
       width: 6,
       height: 6,
       borderRadius: 3,
-      backgroundColor: T.primary,
+      backgroundColor: T.accent,
     },
 
     sidebarBottom: {
@@ -1661,7 +1666,7 @@ function createStyles(T) {
     },
 
     refreshIcon: {
-      color: T.primary,
+      color: T.accent,
       fontSize: 17,
       marginRight: 5,
     },
@@ -1713,7 +1718,7 @@ function createStyles(T) {
     },
 
     hero: {
-      backgroundColor: '#7046A5',
+      backgroundColor: T.primary,
       borderRadius: 13,
       minHeight: 108,
       paddingHorizontal: 20,
@@ -1730,7 +1735,7 @@ function createStyles(T) {
     },
 
     heroEyebrow: {
-      color: '#E9DDF8',
+      color: '#CDEDE8',
       fontSize: 9,
       fontWeight: '800',
       letterSpacing: 1,
@@ -1744,7 +1749,7 @@ function createStyles(T) {
     },
 
     heroDescription: {
-      color: '#E8DFF4',
+      color: '#D8E9ED',
       fontSize: 10,
       marginTop: 5,
     },
@@ -1758,7 +1763,7 @@ function createStyles(T) {
     },
 
     heroDecorationIcon: {
-      color: '#E7D8FA',
+      color: '#A8E9DF',
       fontSize: 54,
       opacity: 0.9,
     },
@@ -1799,12 +1804,12 @@ function createStyles(T) {
     },
 
     quickActionPrimary: {
-      backgroundColor: T.primary,
-      borderColor: T.primary,
+      backgroundColor: T.accent,
+      borderColor: T.accent,
     },
 
     quickActionButtonIcon: {
-      color: T.primary,
+      color: T.accent,
       fontSize: 13,
       fontWeight: '800',
       marginRight: 6,
@@ -1848,7 +1853,7 @@ function createStyles(T) {
     },
 
     retryText: {
-      color: T.primary,
+      color: T.accent,
       fontWeight: '800',
       fontSize: 11,
       marginTop: 7,
@@ -1992,7 +1997,7 @@ function createStyles(T) {
     },
 
     sectionAction: {
-      color: T.primary,
+      color: T.accent,
       fontSize: 9,
       fontWeight: '800',
     },
@@ -2183,7 +2188,7 @@ function createStyles(T) {
     },
 
     rowRight: {
-      color: T.primary,
+      color: T.accent,
       fontSize: 9,
       fontWeight: '700',
       marginLeft: 4,
@@ -2281,7 +2286,7 @@ function createStyles(T) {
     },
 
     goalPercent: {
-      color: T.primary,
+      color: T.accent,
       fontSize: 9,
       fontWeight: '800',
     },
@@ -2296,7 +2301,7 @@ function createStyles(T) {
     goalFill: {
       height: 6,
       borderRadius: 5,
-      backgroundColor: T.primary,
+      backgroundColor: T.accent,
     },
 
     financeLine: {
@@ -2361,13 +2366,13 @@ function createStyles(T) {
     },
 
     welcomeLogoText: {
-      color: '#FFFFFF',
+      color: T.welcomeLogoText,
       fontSize: 27,
       fontWeight: '800',
     },
 
     welcomeEyebrow: {
-      color: T.primary,
+      color: T.accent,
       fontSize: 9,
       fontWeight: '800',
       letterSpacing: 1.3,
@@ -2407,7 +2412,7 @@ function createStyles(T) {
     },
 
     primaryButton: {
-      backgroundColor: T.primary,
+      backgroundColor: T.accent,
       borderRadius: 10,
       paddingVertical: 13,
       paddingHorizontal: 20,
