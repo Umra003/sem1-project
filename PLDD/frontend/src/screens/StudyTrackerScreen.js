@@ -1,5 +1,5 @@
-
 import React, { useEffect, useState, useCallback } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {
   View,
@@ -12,16 +12,7 @@ import {
 } from 'react-native';
 
 const API = 'http://127.0.0.1:8000/api/users/study-sessions/';
-
-const SUBJECTS = [
-  'Java',
-  'Python',
-  'Data Structures',
-  'Database Management',
-  'Software Engineering',
-  'Mathematics',
-  'Other',
-];
+const TIMER_STORAGE_KEY = 'lifesync_study_timer_v1';
 
 export default function StudyTrackerScreen({
   accessToken,
@@ -37,8 +28,12 @@ export default function StudyTrackerScreen({
   );
 
   const [seconds, setSeconds] = useState(0);
+  const [elapsedBeforeStart, setElapsedBeforeStart] = useState(0);
+  const [startedAt, setStartedAt] = useState(null);
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerSubject, setTimerSubject] = useState('');
+  const [timerReady, setTimerReady] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -81,6 +76,7 @@ export default function StudyTrackerScreen({
     Authorization: `Bearer ${accessToken}`,
   };
 
+  // LOAD STUDY SESSIONS
   const loadSessions = useCallback(async () => {
     try {
       setLoading(true);
@@ -108,17 +104,119 @@ export default function StudyTrackerScreen({
     loadSessions();
   }, [loadSessions]);
 
-  // TIMER
+  // RESTORE TIMER AFTER NAVIGATION OR REFRESH
   useEffect(() => {
-    if (!timerRunning) return;
+    let active = true;
 
-    const interval = setInterval(() => {
-      setSeconds(previous => previous + 1);
-    }, 1000);
+    const restoreTimer = async () => {
+      try {
+        const saved = await AsyncStorage.getItem(TIMER_STORAGE_KEY);
+
+        if (!saved || !active) {
+          if (active) setTimerReady(true);
+          return;
+        }
+
+        const timer = JSON.parse(saved);
+
+        const savedElapsed = Math.max(
+          0,
+          Number(timer.elapsedSeconds) || 0
+        );
+
+        const savedStartedAt = timer.startedAt
+          ? Number(timer.startedAt)
+          : null;
+
+        const isRunning = Boolean(
+          timer.timerRunning && savedStartedAt
+        );
+
+        setElapsedBeforeStart(savedElapsed);
+        setStartedAt(isRunning ? savedStartedAt : null);
+        setTimerRunning(isRunning);
+        setTimerSubject(timer.timerSubject || '');
+
+        setSeconds(
+          isRunning
+            ? savedElapsed +
+                Math.max(
+                  0,
+                  Math.floor(
+                    (Date.now() - savedStartedAt) / 1000
+                  )
+                )
+            : savedElapsed
+        );
+
+        if (typeof timer.notes === 'string') {
+          setNotes(timer.notes);
+        }
+      } catch (error) {
+        console.warn('Could not restore study timer:', error);
+      } finally {
+        if (active) setTimerReady(true);
+      }
+    };
+
+    restoreTimer();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // TIMESTAMP-BASED TIMER
+  // The interval only refreshes the display.
+  // Date.now() calculates the actual elapsed time.
+  useEffect(() => {
+    if (!timerRunning || !startedAt) return;
+
+    const updateDisplay = () => {
+      setSeconds(
+        elapsedBeforeStart +
+          Math.max(
+            0,
+            Math.floor((Date.now() - startedAt) / 1000)
+          )
+      );
+    };
+
+    updateDisplay();
+
+    const interval = setInterval(updateDisplay, 500);
 
     return () => clearInterval(interval);
-  }, [timerRunning]);
+  }, [timerRunning, startedAt, elapsedBeforeStart]);
 
+  // SAVE TIMER STATE
+  useEffect(() => {
+    if (!timerReady) return;
+
+    const timerState = {
+      elapsedSeconds: elapsedBeforeStart,
+      startedAt,
+      timerRunning,
+      timerSubject,
+      notes,
+    };
+
+    AsyncStorage.setItem(
+      TIMER_STORAGE_KEY,
+      JSON.stringify(timerState)
+    ).catch(error => {
+      console.warn('Could not save study timer:', error);
+    });
+  }, [
+    timerReady,
+    elapsedBeforeStart,
+    startedAt,
+    timerRunning,
+    timerSubject,
+    notes,
+  ]);
+
+  // FORMAT TIMER
   const formatTimer = value => {
     const hrs = Math.floor(value / 3600);
     const mins = Math.floor((value % 3600) / 60);
@@ -131,25 +229,79 @@ export default function StudyTrackerScreen({
     ].join(':');
   };
 
+  // START OR RESUME TIMER
   const startSession = () => {
-    if (!subject.trim()) {
+    if (!timerSubject && !subject.trim()) {
       setMessage('Please enter a subject first.');
       return;
     }
 
-    setTimerSubject(subject.trim());
-    setSeconds(0);
-    setMessage('');
+    if (!timerSubject) {
+      setTimerSubject(subject.trim());
+    }
+
+    setStartedAt(Date.now());
     setTimerRunning(true);
+    setMessage('');
   };
 
-  const endSession = async () => {
-    if (!timerRunning || saving) return;
+  // PAUSE TIMER
+  const pauseSession = () => {
+    if (!timerRunning || !startedAt) return;
+
+    const totalSeconds =
+      elapsedBeforeStart +
+      Math.max(
+        0,
+        Math.floor((Date.now() - startedAt) / 1000)
+      );
+
+    setElapsedBeforeStart(totalSeconds);
+    setSeconds(totalSeconds);
+    setStartedAt(null);
+    setTimerRunning(false);
+  };
+
+  // RESET TIMER
+  const resetSession = async () => {
+    if (saving) return;
 
     setTimerRunning(false);
+    setStartedAt(null);
+    setElapsedBeforeStart(0);
+    setSeconds(0);
+    setTimerSubject('');
+
+    await AsyncStorage.removeItem(TIMER_STORAGE_KEY);
+
+    setMessage('Timer reset.');
+  };
+
+  // SAVE TIMER SESSION
+  const endSession = async () => {
+    if ((!timerRunning && seconds <= 0) || saving) return;
+
+    const totalSeconds =
+      timerRunning && startedAt
+        ? elapsedBeforeStart +
+          Math.max(
+            0,
+            Math.floor((Date.now() - startedAt) / 1000)
+          )
+        : elapsedBeforeStart;
+
+    // Stop the timer while saving.
+    // If saving fails, elapsed time remains available.
+    setTimerRunning(false);
+    setStartedAt(null);
+    setElapsedBeforeStart(totalSeconds);
+    setSeconds(totalSeconds);
     setSaving(true);
 
-    const minutes = Math.max(1, Math.round(seconds / 60));
+    const minutes = Math.max(
+      1,
+      Math.round(totalSeconds / 60)
+    );
 
     try {
       const response = await fetch(API, {
@@ -165,11 +317,19 @@ export default function StudyTrackerScreen({
 
       if (response.ok) {
         setSeconds(0);
+        setElapsedBeforeStart(0);
+        setStartedAt(null);
+        setTimerSubject('');
         setNotes('');
+
+        await AsyncStorage.removeItem(TIMER_STORAGE_KEY);
+
         setMessage('Your study session has been saved!');
+
         await loadSessions();
       } else {
         const error = await response.json();
+
         setMessage(
           error.detail || 'Could not save the study session.'
         );
@@ -219,7 +379,9 @@ export default function StudyTrackerScreen({
         setDuration('');
         setNotes('');
         setShowManualForm(false);
+
         setMessage('Study session saved successfully!');
+
         await loadSessions();
       } else {
         const error = await response.json();
@@ -306,6 +468,7 @@ export default function StudyTrackerScreen({
     0
   );
 
+  // FORMAT DURATION
   const formatDuration = value => {
     const hrs = Math.floor(value / 60);
     const mins = value % 60;
@@ -316,6 +479,7 @@ export default function StudyTrackerScreen({
     return `${hrs}h ${mins}m`;
   };
 
+  // FORMAT DATE
   const formatDate = value => {
     if (!value) return '—';
 
@@ -364,6 +528,7 @@ export default function StudyTrackerScreen({
       <View style={styles.topCards}>
         <View style={styles.focusCard}>
           <Text style={styles.cardTitle}>Focus session</Text>
+
           <Text style={styles.cardSubtitle}>
             Choose a subject and start tracking.
           </Text>
@@ -378,7 +543,7 @@ export default function StudyTrackerScreen({
             placeholderTextColor={colors.muted}
             value={subject}
             onChangeText={setSubject}
-            editable={!timerRunning}
+            editable={!timerRunning && !timerSubject}
           />
 
           <View style={styles.timerActions}>
@@ -386,28 +551,55 @@ export default function StudyTrackerScreen({
               <TouchableOpacity
                 style={styles.startButton}
                 onPress={startSession}
-                disabled={saving}
+                disabled={saving || !timerReady}
               >
                 <Text style={styles.primaryButtonText}>
-                  ▶ Start Session
+                  {seconds > 0 ? '▶ Resume' : '▶ Start Session'}
                 </Text>
               </TouchableOpacity>
             ) : (
+              <TouchableOpacity
+                style={styles.pauseButton}
+                onPress={pauseSession}
+                disabled={saving}
+              >
+                <Text style={styles.primaryButtonText}>
+                  Ⅱ Pause
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            {(seconds > 0 || timerSubject) && (
               <TouchableOpacity
                 style={styles.endButton}
                 onPress={endSession}
                 disabled={saving}
               >
                 <Text style={styles.primaryButtonText}>
-                  ■ End Session
+                  ■ Save Session
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            {(seconds > 0 || timerSubject) && (
+              <TouchableOpacity
+                style={styles.resetButton}
+                onPress={resetSession}
+                disabled={saving}
+              >
+                <Text style={styles.resetButtonText}>
+                  Reset
                 </Text>
               </TouchableOpacity>
             )}
           </View>
 
-          {timerRunning && (
+          {!!timerSubject && (
             <Text style={styles.runningText}>
-              Currently studying: {timerSubject}
+              {timerRunning
+                ? 'Currently studying: '
+                : 'Paused: '}
+              {timerSubject}
             </Text>
           )}
 
@@ -446,6 +638,7 @@ export default function StudyTrackerScreen({
       {!!message && (
         <View style={styles.messageBox}>
           <Text style={styles.messageText}>{message}</Text>
+
           <TouchableOpacity onPress={() => setMessage('')}>
             <Text style={styles.dismissText}>✕</Text>
           </TouchableOpacity>
@@ -457,6 +650,7 @@ export default function StudyTrackerScreen({
         <View style={styles.sectionHeader}>
           <View>
             <Text style={styles.sectionTitle}>Study progress</Text>
+
             <Text style={styles.sectionSubtitle}>
               Hours logged by day · Last 7 days
             </Text>
@@ -525,7 +719,9 @@ export default function StudyTrackerScreen({
 
         <View style={styles.chartLegend}>
           <View style={styles.legendDot} />
+
           <Text style={styles.legendText}>Study hours</Text>
+
           <Text style={styles.weekTotal}>
             This week: {formatDuration(weeklyTotal)}
           </Text>
@@ -537,6 +733,7 @@ export default function StudyTrackerScreen({
         <View style={styles.sectionHeader}>
           <View>
             <Text style={styles.sectionTitle}>Study history</Text>
+
             <Text style={styles.sectionSubtitle}>
               Your recently recorded study sessions
             </Text>
@@ -560,6 +757,7 @@ export default function StudyTrackerScreen({
             </Text>
 
             <Text style={styles.fieldLabel}>Subject</Text>
+
             <TextInput
               style={styles.formInput}
               placeholder="e.g. Java, Python, DSA"
@@ -571,6 +769,7 @@ export default function StudyTrackerScreen({
             <Text style={styles.fieldLabel}>
               Duration in minutes
             </Text>
+
             <TextInput
               style={styles.formInput}
               placeholder="e.g. 60"
@@ -581,6 +780,7 @@ export default function StudyTrackerScreen({
             />
 
             <Text style={styles.fieldLabel}>Study date</Text>
+
             <TextInput
               style={styles.formInput}
               placeholder="YYYY-MM-DD"
@@ -592,6 +792,7 @@ export default function StudyTrackerScreen({
             <Text style={styles.fieldLabel}>
               Notes (optional)
             </Text>
+
             <TextInput
               style={[styles.formInput, styles.notesInput]}
               placeholder="What did you study?"
@@ -622,9 +823,11 @@ export default function StudyTrackerScreen({
         ) : sessions.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyIcon}>◷</Text>
+
             <Text style={styles.emptyTitle}>
               No study sessions yet
             </Text>
+
             <Text style={styles.emptyText}>
               Start your first focus session to see your study
               progress here.
@@ -636,12 +839,15 @@ export default function StudyTrackerScreen({
               <Text style={[styles.tableHeading, { flex: 1.4 }]}>
                 SUBJECT
               </Text>
+
               <Text style={[styles.tableHeading, { flex: 1 }]}>
                 DATE
               </Text>
+
               <Text style={[styles.tableHeading, { flex: 0.8 }]}>
                 DURATION
               </Text>
+
               <Text style={[styles.tableHeading, { width: 65 }]}>
                 ACTIONS
               </Text>
@@ -821,6 +1027,8 @@ const createStyles = c => StyleSheet.create({
 
   timerActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     marginTop: 11,
   },
 
@@ -834,8 +1042,30 @@ const createStyles = c => StyleSheet.create({
   endButton: {
     backgroundColor: '#C65C68',
     borderRadius: 9,
-    paddingHorizontal: 19,
+    paddingHorizontal: 15,
     paddingVertical: 12,
+  },
+
+  pauseButton: {
+    backgroundColor: '#D18A3B',
+    borderRadius: 9,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+
+  resetButton: {
+    backgroundColor: c.input,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 9,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+
+  resetButtonText: {
+    color: c.text,
+    fontSize: 12,
+    fontWeight: '800',
   },
 
   primaryButtonText: {
