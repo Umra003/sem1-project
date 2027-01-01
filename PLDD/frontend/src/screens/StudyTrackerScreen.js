@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -14,6 +15,14 @@ import {
 const API = 'http://127.0.0.1:8000/api/users/study-sessions/';
 const TIMER_STORAGE_KEY = 'lifesync_study_timer_v1';
 
+const getLocalDate = () => {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 export default function StudyTrackerScreen({
   accessToken,
   onBack,
@@ -23,9 +32,7 @@ export default function StudyTrackerScreen({
   const [subject, setSubject] = useState('Java');
   const [notes, setNotes] = useState('');
   const [duration, setDuration] = useState('');
-  const [date, setDate] = useState(
-    new Date().toISOString().slice(0, 10)
-  );
+  const [date, setDate] = useState(getLocalDate());
 
   const [seconds, setSeconds] = useState(0);
   const [elapsedBeforeStart, setElapsedBeforeStart] = useState(0);
@@ -39,34 +46,43 @@ export default function StudyTrackerScreen({
   const [message, setMessage] = useState('');
   const [showManualForm, setShowManualForm] = useState(false);
 
+  // MIDNIGHT BLUE + TEAL THEME
   const colors = darkMode
     ? {
-        background: '#151321',
-        card: '#211E30',
-        input: '#2A263A',
-        heading: '#F5F1FC',
-        text: '#D9D1E8',
-        muted: '#A69BB8',
-        border: '#393248',
-        primary: '#A58BFA',
-        primaryLight: '#352A4B',
-        grid: '#393248',
+        background: '#111B27',
+        card: '#1C2A38',
+        input: '#162331',
+        heading: '#F1F5F9',
+        text: '#D6E0EA',
+        muted: '#A8B7C7',
+        border: '#344456',
+        primary: '#2DD4BF',
+        primaryLight: '#173E43',
+        accent: '#2DD4BF',
+        grid: '#344456',
         white: '#FFFFFF',
-        danger: '#F17B88',
+        danger: '#F19AB0',
+        success: '#65D6A4',
+        warning: '#F2B66D',
+        buttonText: '#102A35',
       }
     : {
-        background: '#F8F7FC',
+        background: '#F4F7FA',
         card: '#FFFFFF',
-        input: '#FCFAFD',
-        heading: '#29233A',
-        text: '#514A60',
-        muted: '#817A8D',
-        border: '#E9E3F0',
-        primary: '#7046A5',
-        primaryLight: '#EEE7F7',
-        grid: '#EEEAF2',
+        input: '#F8FAFC',
+        heading: '#172B3A',
+        text: '#334155',
+        muted: '#64748B',
+        border: '#E2E8F0',
+        primary: '#123B50',
+        primaryLight: '#E5EEF2',
+        accent: '#0D9488',
+        grid: '#E7EDF2',
         white: '#FFFFFF',
-        danger: '#D65F70',
+        danger: '#C65C68',
+        success: '#16845D',
+        warning: '#C27A32',
+        buttonText: '#FFFFFF',
       };
 
   const styles = createStyles(colors);
@@ -167,8 +183,6 @@ export default function StudyTrackerScreen({
   }, []);
 
   // TIMESTAMP-BASED TIMER
-  // The interval only refreshes the display.
-  // Date.now() calculates the actual elapsed time.
   useEffect(() => {
     if (!timerRunning || !startedAt) return;
 
@@ -231,6 +245,8 @@ export default function StudyTrackerScreen({
 
   // START OR RESUME TIMER
   const startSession = () => {
+    if (!timerReady || saving) return;
+
     if (!timerSubject && !subject.trim()) {
       setMessage('Please enter a subject first.');
       return;
@@ -290,8 +306,13 @@ export default function StudyTrackerScreen({
           )
         : elapsedBeforeStart;
 
-    // Stop the timer while saving.
-    // If saving fails, elapsed time remains available.
+    const sessionSubject = timerSubject || subject.trim();
+
+    if (!sessionSubject) {
+      setMessage('Please enter a subject first.');
+      return;
+    }
+
     setTimerRunning(false);
     setStartedAt(null);
     setElapsedBeforeStart(totalSeconds);
@@ -308,9 +329,9 @@ export default function StudyTrackerScreen({
         method: 'POST',
         headers,
         body: JSON.stringify({
-          subject: timerSubject,
+          subject: sessionSubject,
           duration_minutes: minutes,
-          study_date: new Date().toISOString().slice(0, 10),
+          study_date: getLocalDate(),
           notes: notes.trim(),
         }),
       });
@@ -527,11 +548,24 @@ export default function StudyTrackerScreen({
       {/* TOP SUMMARY CARDS */}
       <View style={styles.topCards}>
         <View style={styles.focusCard}>
-          <Text style={styles.cardTitle}>Focus session</Text>
+          <View style={styles.focusHeadingRow}>
+            <View>
+              <Text style={styles.cardTitle}>Focus session</Text>
+              <Text style={styles.cardSubtitle}>
+                Make time for what matters.
+              </Text>
+            </View>
 
-          <Text style={styles.cardSubtitle}>
-            Choose a subject and start tracking.
-          </Text>
+            <View style={styles.liveBadge}>
+              <View style={[
+                styles.liveDot,
+                timerRunning && styles.liveDotActive,
+              ]} />
+              <Text style={styles.liveBadgeText}>
+                {timerRunning ? 'RUNNING' : 'FOCUS'}
+              </Text>
+            </View>
+          </View>
 
           <Text style={styles.timer}>
             {formatTimer(seconds)}
@@ -553,7 +587,7 @@ export default function StudyTrackerScreen({
                 onPress={startSession}
                 disabled={saving || !timerReady}
               >
-                <Text style={styles.primaryButtonText}>
+                <Text style={styles.startButtonText}>
                   {seconds > 0 ? '▶ Resume' : '▶ Start Session'}
                 </Text>
               </TouchableOpacity>
@@ -563,7 +597,7 @@ export default function StudyTrackerScreen({
                 onPress={pauseSession}
                 disabled={saving}
               >
-                <Text style={styles.primaryButtonText}>
+                <Text style={styles.pauseButtonText}>
                   Ⅱ Pause
                 </Text>
               </TouchableOpacity>
@@ -587,9 +621,7 @@ export default function StudyTrackerScreen({
                 onPress={resetSession}
                 disabled={saving}
               >
-                <Text style={styles.resetButtonText}>
-                  Reset
-                </Text>
+                <Text style={styles.resetButtonText}>Reset</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -603,9 +635,16 @@ export default function StudyTrackerScreen({
             </Text>
           )}
 
+          {!timerReady && (
+            <ActivityIndicator
+              color={colors.accent}
+              style={{ marginTop: 10 }}
+            />
+          )}
+
           {saving && (
             <ActivityIndicator
-              color={colors.primary}
+              color={colors.accent}
               style={{ marginTop: 10 }}
             />
           )}
@@ -628,9 +667,18 @@ export default function StudyTrackerScreen({
 
           <View style={styles.statDivider} />
 
-          <Text style={styles.statFoot}>
-            Average session: {formatDuration(averageMinutes)}
-          </Text>
+          <View style={styles.averageRow}>
+            <View>
+              <Text style={styles.averageLabel}>Average session</Text>
+              <Text style={styles.averageValue}>
+                {formatDuration(averageMinutes)}
+              </Text>
+            </View>
+
+            <View style={styles.averageIcon}>
+              <Text style={styles.averageIconText}>↗</Text>
+            </View>
+          </View>
         </View>
       </View>
 
@@ -650,7 +698,6 @@ export default function StudyTrackerScreen({
         <View style={styles.sectionHeader}>
           <View>
             <Text style={styles.sectionTitle}>Study progress</Text>
-
             <Text style={styles.sectionSubtitle}>
               Hours logged by day · Last 7 days
             </Text>
@@ -719,7 +766,6 @@ export default function StudyTrackerScreen({
 
         <View style={styles.chartLegend}>
           <View style={styles.legendDot} />
-
           <Text style={styles.legendText}>Study hours</Text>
 
           <Text style={styles.weekTotal}>
@@ -733,7 +779,6 @@ export default function StudyTrackerScreen({
         <View style={styles.sectionHeader}>
           <View>
             <Text style={styles.sectionTitle}>Study history</Text>
-
             <Text style={styles.sectionSubtitle}>
               Your recently recorded study sessions
             </Text>
@@ -807,7 +852,7 @@ export default function StudyTrackerScreen({
               onPress={addManualSession}
               disabled={saving}
             >
-              <Text style={styles.primaryButtonText}>
+              <Text style={styles.startButtonText}>
                 {saving ? 'Saving...' : 'Save Study Session'}
               </Text>
             </TouchableOpacity>
@@ -817,7 +862,7 @@ export default function StudyTrackerScreen({
         {loading ? (
           <ActivityIndicator
             size="large"
-            color={colors.primary}
+            color={colors.accent}
             style={{ padding: 35 }}
           />
         ) : sessions.length === 0 ? (
@@ -906,6 +951,7 @@ export default function StudyTrackerScreen({
   );
 }
 
+// STYLES
 const createStyles = c => StyleSheet.create({
   page: {
     flex: 1,
@@ -931,7 +977,7 @@ const createStyles = c => StyleSheet.create({
   },
 
   eyebrow: {
-    color: c.primary,
+    color: c.accent,
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 1.3,
@@ -976,25 +1022,61 @@ const createStyles = c => StyleSheet.create({
     flex: 1.2,
     minWidth: 280,
     backgroundColor: c.card,
-    borderRadius: 13,
+    borderRadius: 15,
     borderWidth: 1,
     borderColor: c.border,
-    padding: 19,
+    padding: 20,
   },
 
   hoursCard: {
     flex: 1,
     minWidth: 250,
     backgroundColor: c.card,
-    borderRadius: 13,
+    borderRadius: 15,
     borderWidth: 1,
     borderColor: c.border,
-    padding: 19,
+    padding: 20,
+  },
+
+  focusHeadingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: c.primaryLight,
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 5,
+    backgroundColor: c.muted,
+  },
+
+  liveDotActive: {
+    backgroundColor: c.accent,
+  },
+
+  liveBadgeText: {
+    color: c.primary,
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
 
   cardTitle: {
     color: c.heading,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
   },
 
@@ -1005,21 +1087,22 @@ const createStyles = c => StyleSheet.create({
   },
 
   timer: {
-    fontSize: 34,
+    fontSize: 38,
     fontWeight: '800',
     color: c.heading,
-    marginTop: 19,
-    marginBottom: 13,
+    marginTop: 22,
+    marginBottom: 16,
     fontVariant: ['tabular-nums'],
+    letterSpacing: 1,
   },
 
   subjectInput: {
-    height: 42,
+    height: 44,
     borderWidth: 1,
     borderColor: c.border,
     backgroundColor: c.input,
     borderRadius: 9,
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     color: c.heading,
     fontSize: 12,
     outlineStyle: 'none',
@@ -1029,28 +1112,40 @@ const createStyles = c => StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginTop: 11,
+    marginTop: 12,
   },
 
   startButton: {
     backgroundColor: c.primary,
     borderRadius: 9,
-    paddingHorizontal: 19,
+    paddingHorizontal: 18,
     paddingVertical: 12,
   },
 
+  startButtonText: {
+    color: c.buttonText,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+
   endButton: {
-    backgroundColor: '#C65C68',
+    backgroundColor: c.danger,
     borderRadius: 9,
     paddingHorizontal: 15,
     paddingVertical: 12,
   },
 
   pauseButton: {
-    backgroundColor: '#D18A3B',
+    backgroundColor: c.warning,
     borderRadius: 9,
-    paddingHorizontal: 16,
+    paddingHorizontal: 17,
     paddingVertical: 12,
+  },
+
+  pauseButtonText: {
+    color: '#172B3A',
+    fontSize: 12,
+    fontWeight: '800',
   },
 
   resetButton: {
@@ -1075,25 +1170,25 @@ const createStyles = c => StyleSheet.create({
   },
 
   runningText: {
-    color: c.primary,
+    color: c.accent,
     fontSize: 11,
-    fontWeight: '600',
-    marginTop: 10,
+    fontWeight: '700',
+    marginTop: 12,
   },
 
   statIcon: {
-    width: 35,
-    height: 35,
-    borderRadius: 9,
+    width: 39,
+    height: 39,
+    borderRadius: 11,
     backgroundColor: c.primaryLight,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 13,
+    marginBottom: 15,
   },
 
   statIconText: {
-    color: c.primary,
-    fontSize: 20,
+    color: c.accent,
+    fontSize: 22,
   },
 
   statLabel: {
@@ -1103,9 +1198,9 @@ const createStyles = c => StyleSheet.create({
 
   statValue: {
     color: c.heading,
-    fontSize: 25,
+    fontSize: 27,
     fontWeight: '800',
-    marginTop: 7,
+    marginTop: 8,
   },
 
   statFoot: {
@@ -1117,7 +1212,41 @@ const createStyles = c => StyleSheet.create({
   statDivider: {
     height: 1,
     backgroundColor: c.border,
-    marginTop: 15,
+    marginTop: 17,
+    marginBottom: 14,
+  },
+
+  averageRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+
+  averageLabel: {
+    color: c.muted,
+    fontSize: 11,
+  },
+
+  averageValue: {
+    color: c.heading,
+    fontSize: 16,
+    fontWeight: '800',
+    marginTop: 5,
+  },
+
+  averageIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    backgroundColor: c.primaryLight,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  averageIconText: {
+    color: c.accent,
+    fontSize: 19,
+    fontWeight: '800',
   },
 
   messageBox: {
@@ -1125,28 +1254,30 @@ const createStyles = c => StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: c.primaryLight,
+    borderWidth: 1,
+    borderColor: c.border,
     borderRadius: 9,
-    padding: 12,
+    padding: 13,
     marginBottom: 15,
   },
 
   messageText: {
-    color: c.primary,
+    color: c.heading,
     fontSize: 12,
     flex: 1,
   },
 
   dismissText: {
-    color: c.primary,
+    color: c.muted,
     paddingHorizontal: 8,
   },
 
   sectionCard: {
     backgroundColor: c.card,
-    borderRadius: 13,
+    borderRadius: 15,
     borderWidth: 1,
     borderColor: c.border,
-    padding: 19,
+    padding: 20,
     marginTop: 14,
   },
 
@@ -1160,7 +1291,7 @@ const createStyles = c => StyleSheet.create({
   },
 
   sectionTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
     color: c.heading,
   },
@@ -1172,7 +1303,7 @@ const createStyles = c => StyleSheet.create({
   },
 
   weekBadge: {
-    backgroundColor: c.input,
+    backgroundColor: c.primaryLight,
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: 8,
@@ -1181,8 +1312,9 @@ const createStyles = c => StyleSheet.create({
   },
 
   weekBadgeText: {
-    color: c.text,
+    color: c.primary,
     fontSize: 11,
+    fontWeight: '700',
   },
 
   chart: {
@@ -1250,11 +1382,11 @@ const createStyles = c => StyleSheet.create({
   },
 
   bar: {
-    width: 13,
+    width: 15,
     maxHeight: 150,
-    backgroundColor: '#8056D6',
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
+    backgroundColor: c.accent,
+    borderTopLeftRadius: 5,
+    borderTopRightRadius: 5,
   },
 
   barLabel: {
@@ -1269,13 +1401,14 @@ const createStyles = c => StyleSheet.create({
     justifyContent: 'center',
     marginTop: 5,
     gap: 7,
+    flexWrap: 'wrap',
   },
 
   legendDot: {
-    width: 8,
-    height: 8,
+    width: 9,
+    height: 9,
     borderRadius: 3,
-    backgroundColor: '#8056D6',
+    backgroundColor: c.accent,
   },
 
   legendText: {
@@ -1284,25 +1417,25 @@ const createStyles = c => StyleSheet.create({
   },
 
   weekTotal: {
-    color: c.primary,
+    color: c.accent,
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '800',
     marginLeft: 15,
   },
 
   logButton: {
-    backgroundColor: c.card,
+    backgroundColor: c.primaryLight,
     borderWidth: 1,
     borderColor: c.border,
     paddingHorizontal: 13,
-    paddingVertical: 9,
+    paddingVertical: 10,
     borderRadius: 8,
   },
 
   logButtonText: {
     color: c.primary,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
   },
 
   manualForm: {
@@ -1315,10 +1448,10 @@ const createStyles = c => StyleSheet.create({
   },
 
   formTitle: {
-    fontSize: 14,
+    fontSize: 15,
     color: c.heading,
     fontWeight: '800',
-    marginBottom: 14,
+    marginBottom: 16,
   },
 
   fieldLabel: {
@@ -1336,7 +1469,7 @@ const createStyles = c => StyleSheet.create({
     padding: 12,
     color: c.heading,
     fontSize: 12,
-    marginBottom: 13,
+    marginBottom: 14,
     outlineStyle: 'none',
   },
 
@@ -1347,7 +1480,7 @@ const createStyles = c => StyleSheet.create({
 
   saveButton: {
     backgroundColor: c.primary,
-    padding: 13,
+    padding: 14,
     alignItems: 'center',
     borderRadius: 8,
   },
@@ -1419,7 +1552,7 @@ const createStyles = c => StyleSheet.create({
 
   emptyIcon: {
     fontSize: 35,
-    color: c.primary,
+    color: c.accent,
     marginBottom: 12,
   },
 
@@ -1445,7 +1578,7 @@ const createStyles = c => StyleSheet.create({
   },
 
   backText: {
-    color: c.primary,
+    color: c.accent,
     fontSize: 12,
     fontWeight: '700',
   },

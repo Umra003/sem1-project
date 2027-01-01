@@ -13,8 +13,58 @@ import {
 
 const API = 'http://127.0.0.1:8000/api/users/tasks/';
 
+const LIGHT = {
+  background: '#F4F7FA',
+  card: '#FFFFFF',
+  input: '#F8FAFC',
+  border: '#E2E8F0',
+  text: '#172B3A',
+  secondary: '#64748B',
+  muted: '#94A3B8',
+  soft: '#E5EEF2',
+  selected: '#123B50',
+  accent: '#0D9488',
+  accentLight: '#DDF4F0',
+  onAccent: '#FFFFFF',
+  success: '#16845D',
+  successBg: '#E2F3EA',
+  danger: '#C95360',
+  dangerBg: '#F9E9EC',
+  warning: '#C27A32',
+  warningBg: '#FBF0E2',
+  blue: '#4779B8',
+  blueBg: '#E8F0FA',
+};
+
+const DARK = {
+  ...LIGHT,
+  background: '#111B27',
+  card: '#1C2A38',
+  input: '#162331',
+  border: '#344456',
+  text: '#F1F5F9',
+  secondary: '#A8B7C7',
+  muted: '#8293A5',
+  soft: '#263847',
+  selected: '#2DD4BF',
+  accent: '#2DD4BF',
+  accentLight: '#173E43',
+  onAccent: '#102D35',
+  success: '#65D6A4',
+  successBg: '#1D4038',
+  danger: '#F19AA0',
+  dangerBg: '#452C35',
+  warning: '#F2B66D',
+  warningBg: '#453725',
+  blue: '#8DB8F0',
+  blueBg: '#263C55',
+};
+
 export default function TasksScreen({ accessToken, onBack, darkMode = false }) {
   const scrollRef = useRef(null);
+
+  const colors = darkMode ? DARK : LIGHT;
+  const styles = createStyles(colors);
 
   const [tasks, setTasks] = useState([]);
   const [title, setTitle] = useState('');
@@ -34,41 +84,6 @@ export default function TasksScreen({ accessToken, onBack, darkMode = false }) {
   const [editingId, setEditingId] = useState(null);
   const [confirmingDeleteId, setConfirmingDeleteId] = useState(null);
   const [actionLoadingId, setActionLoadingId] = useState(null);
-
-  const colors = darkMode
-    ? {
-        background: '#151321',
-        card: '#211E30',
-        input: '#302A40',
-        border: '#39334B',
-        text: '#F5F0FC',
-        secondary: '#B9AEC9',
-        muted: '#9187A3',
-        soft: '#302A40',
-        selected: '#7654C8',
-        purple: '#A88BEA',
-        successBg: '#203B32',
-        dangerBg: '#39252F',
-        warningBg: '#403323',
-      }
-    : {
-        background: '#F8F7FC',
-        card: '#FFFFFF',
-        input: '#FAF9FC',
-        border: '#EEEAF5',
-        text: '#29233A',
-        secondary: '#817A8D',
-        muted: '#A49EAF',
-        soft: '#F3F0F9',
-        selected: '#7046A5',
-        purple: '#7046A5',
-        successBg: '#E9F6EF',
-        dangerBg: '#FCEDEF',
-        warningBg: '#FFF4E5',
-      };
-
-  // FIX: Pass darkMode into createStyles.
-  const styles = createStyles(colors, darkMode);
 
   const headers = {
     'Content-Type': 'application/json',
@@ -373,9 +388,9 @@ export default function TasksScreen({ accessToken, onBack, darkMode = false }) {
   });
 
   const getPriorityColor = (value) => {
-    if (value === 'High') return '#D95365';
-    if (value === 'Medium') return '#D99032';
-    return '#399B78';
+    if (value === 'High') return colors.danger;
+    if (value === 'Medium') return colors.warning;
+    return colors.success;
   };
 
   const formatDate = (date) => {
@@ -422,14 +437,14 @@ export default function TasksScreen({ accessToken, onBack, darkMode = false }) {
       {/* Summary */}
       <View style={styles.statsContainer}>
         {[
-          { label: 'Total Tasks', value: totalTasks, color: '#8B68C5', icon: '▤' },
-          { label: 'Pending', value: pendingTasks, color: '#D99032', icon: '◷' },
-          { label: 'Completed', value: completedTasks, color: '#399B78', icon: '✓' },
-          { label: 'Overdue', value: overdueTasks, color: '#D95365', icon: '!' },
+          { label: 'Total Tasks', value: totalTasks, color: colors.blue, icon: '▤' },
+          { label: 'Pending', value: pendingTasks, color: colors.warning, icon: '◷' },
+          { label: 'Completed', value: completedTasks, color: colors.success, icon: '✓' },
+          { label: 'Overdue', value: overdueTasks, color: colors.danger, icon: '!' },
         ].map(item => (
           <View key={item.label} style={styles.statCard}>
             <View style={styles.statTop}>
-              <View style={[styles.statIcon, { backgroundColor: `${item.color}18` }]}>
+              <View style={[styles.statIcon, { backgroundColor: `${item.color}20` }]}>
                 <Text style={[styles.statIconText, { color: item.color }]}>
                   {item.icon}
                 </Text>
@@ -530,7 +545,7 @@ export default function TasksScreen({ accessToken, onBack, darkMode = false }) {
                 style={[
                   styles.priorityButton,
                   active && {
-                    backgroundColor: `${color}18`,
+                    backgroundColor: `${color}20`,
                     borderColor: color,
                   },
                 ]}
@@ -562,7 +577,7 @@ export default function TasksScreen({ accessToken, onBack, darkMode = false }) {
           disabled={saving}
         >
           {saving ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={colors.onAccent} />
           ) : (
             <Text style={styles.buttonText}>
               {editingId !== null ? 'Save Changes  →' : '+  Create Task'}
@@ -662,7 +677,7 @@ export default function TasksScreen({ accessToken, onBack, darkMode = false }) {
 
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.purple} />
+          <ActivityIndicator size="large" color={colors.accent} />
           <Text style={styles.loadingText}>Loading your tasks...</Text>
         </View>
       ) : filteredTasks.length === 0 ? (
@@ -721,7 +736,7 @@ export default function TasksScreen({ accessToken, onBack, darkMode = false }) {
                 style={[
                   styles.priorityBadge,
                   {
-                    backgroundColor: `${getPriorityColor(task.priority)}18`,
+                    backgroundColor: `${getPriorityColor(task.priority)}20`,
                   },
                 ]}
               >
@@ -818,8 +833,7 @@ export default function TasksScreen({ accessToken, onBack, darkMode = false }) {
   );
 }
 
-// FIX: darkMode is now received as a parameter.
-function createStyles(c, darkMode) {
+function createStyles(c) {
   return StyleSheet.create({
     page: {
       flex: 1,
@@ -837,7 +851,7 @@ function createStyles(c, darkMode) {
       marginBottom: 25,
     },
     back: {
-      color: c.purple,
+      color: c.accent,
       fontWeight: '700',
       fontSize: 13,
     },
@@ -851,7 +865,7 @@ function createStyles(c, darkMode) {
       flex: 1,
     },
     eyebrow: {
-      color: c.purple,
+      color: c.accent,
       fontSize: 10,
       fontWeight: '800',
       letterSpacing: 1.5,
@@ -872,13 +886,13 @@ function createStyles(c, darkMode) {
       width: 58,
       height: 58,
       borderRadius: 19,
-      backgroundColor: darkMode ? '#352A4B' : '#EEE7F7',
+      backgroundColor: c.accentLight,
       alignItems: 'center',
       justifyContent: 'center',
       marginLeft: 12,
     },
     headerIconText: {
-      color: c.purple,
+      color: c.accent,
       fontSize: 30,
       fontWeight: '700',
     },
@@ -949,7 +963,7 @@ function createStyles(c, darkMode) {
       marginTop: 5,
     },
     progressPercentage: {
-      color: c.purple,
+      color: c.accent,
       fontSize: 22,
       fontWeight: '800',
     },
@@ -961,7 +975,7 @@ function createStyles(c, darkMode) {
     },
     progressFill: {
       height: '100%',
-      backgroundColor: c.purple,
+      backgroundColor: c.accent,
       borderRadius: 10,
     },
     formCard: {
@@ -987,12 +1001,12 @@ function createStyles(c, darkMode) {
       width: 42,
       height: 42,
       borderRadius: 13,
-      backgroundColor: darkMode ? '#352A4B' : '#F0EAF8',
+      backgroundColor: c.accentLight,
       alignItems: 'center',
       justifyContent: 'center',
     },
     formIconText: {
-      color: c.purple,
+      color: c.accent,
       fontSize: 26,
     },
     label: {
@@ -1002,7 +1016,7 @@ function createStyles(c, darkMode) {
       fontSize: 13,
     },
     required: {
-      color: '#D95365',
+      color: c.danger,
       fontWeight: '800',
     },
     input: {
@@ -1072,7 +1086,7 @@ function createStyles(c, darkMode) {
       opacity: 0.6,
     },
     buttonText: {
-      color: '#FFFFFF',
+      color: c.onAccent,
       fontWeight: '800',
       fontSize: 14,
     },
@@ -1081,7 +1095,7 @@ function createStyles(c, darkMode) {
       alignItems: 'center',
     },
     cancelText: {
-      color: c.purple,
+      color: c.accent,
       fontWeight: '700',
     },
     messageBox: {
@@ -1100,10 +1114,10 @@ function createStyles(c, darkMode) {
       fontSize: 12,
     },
     successMessage: {
-      color: '#399B78',
+      color: c.success,
     },
     errorMessage: {
-      color: '#D95365',
+      color: c.danger,
     },
     requiredNote: {
       color: c.muted,
@@ -1130,7 +1144,7 @@ function createStyles(c, darkMode) {
       borderRadius: 10,
     },
     refreshText: {
-      color: c.purple,
+      color: c.accent,
       fontWeight: '700',
       fontSize: 12,
     },
@@ -1168,7 +1182,7 @@ function createStyles(c, darkMode) {
       fontSize: 12,
     },
     activeFilterText: {
-      color: '#FFFFFF',
+      color: c.onAccent,
     },
     loadingContainer: {
       padding: 40,
@@ -1191,14 +1205,14 @@ function createStyles(c, darkMode) {
       width: 55,
       height: 55,
       borderRadius: 18,
-      backgroundColor: darkMode ? '#352A4B' : '#F0EAF8',
+      backgroundColor: c.accentLight,
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: 15,
     },
     emptyIcon: {
       fontSize: 25,
-      color: c.purple,
+      color: c.accent,
       fontWeight: '800',
     },
     emptyTitle: {
@@ -1237,8 +1251,8 @@ function createStyles(c, darkMode) {
       marginTop: 2,
     },
     checkedCheckbox: {
-      backgroundColor: c.selected,
-      borderColor: c.selected,
+      backgroundColor: c.accent,
+      borderColor: c.accent,
     },
     checkboxText: {
       color: '#FFFFFF',
@@ -1285,7 +1299,7 @@ function createStyles(c, darkMode) {
       fontSize: 11,
     },
     overdueBadge: {
-      color: '#D95365',
+      color: c.danger,
       backgroundColor: c.dangerBg,
       paddingVertical: 5,
       paddingHorizontal: 9,
@@ -1294,7 +1308,7 @@ function createStyles(c, darkMode) {
       fontWeight: '800',
     },
     completedBadge: {
-      color: '#399B78',
+      color: c.success,
       backgroundColor: c.successBg,
       paddingVertical: 5,
       paddingHorizontal: 9,
@@ -1305,13 +1319,13 @@ function createStyles(c, darkMode) {
     confirmBox: {
       backgroundColor: c.dangerBg,
       borderWidth: 1,
-      borderColor: '#D9536540',
+      borderColor: c.danger,
       padding: 13,
       borderRadius: 11,
       marginBottom: 13,
     },
     confirmText: {
-      color: '#D95365',
+      color: c.danger,
       fontWeight: '700',
       marginBottom: 12,
       fontSize: 12,
@@ -1322,7 +1336,7 @@ function createStyles(c, darkMode) {
       flexWrap: 'wrap',
     },
     confirmDeleteButton: {
-      backgroundColor: '#D95365',
+      backgroundColor: c.danger,
       paddingVertical: 9,
       paddingHorizontal: 13,
       borderRadius: 8,
@@ -1354,13 +1368,13 @@ function createStyles(c, darkMode) {
       paddingTop: 13,
     },
     completeButton: {
-      backgroundColor: c.soft,
+      backgroundColor: c.accentLight,
       paddingVertical: 9,
       paddingHorizontal: 13,
       borderRadius: 9,
     },
     completeButtonText: {
-      color: c.purple,
+      color: c.accent,
       fontWeight: '700',
       fontSize: 11,
     },
@@ -1371,7 +1385,7 @@ function createStyles(c, darkMode) {
       borderRadius: 9,
     },
     editButtonText: {
-      color: '#B7791F',
+      color: c.warning,
       fontWeight: '700',
       fontSize: 11,
     },
@@ -1382,7 +1396,7 @@ function createStyles(c, darkMode) {
       borderRadius: 9,
     },
     deleteButtonText: {
-      color: '#D95365',
+      color: c.danger,
       fontWeight: '700',
       fontSize: 11,
     },

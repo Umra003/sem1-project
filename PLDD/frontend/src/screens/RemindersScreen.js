@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 
 import {
@@ -15,6 +14,14 @@ import {
 
 const API_URL = 'http://127.0.0.1:8000/api/users/reminders/';
 
+const getLocalDate = () => {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 export default function RemindersScreen({
   accessToken,
   onBack,
@@ -30,9 +37,7 @@ export default function RemindersScreen({
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [reminderDate, setReminderDate] = useState(
-    new Date().toISOString().slice(0, 10)
-  );
+  const [reminderDate, setReminderDate] = useState(getLocalDate());
   const [reminderTime, setReminderTime] = useState('09:00');
   const [priority, setPriority] = useState('Medium');
   const [message, setMessage] = useState('');
@@ -47,36 +52,48 @@ export default function RemindersScreen({
 
   const colors = darkMode
     ? {
-        background: '#10111B',
-        card: '#191B29',
-        input: '#242638',
-        text: '#F3F0FA',
-        muted: '#A5A1B5',
-        border: '#303247',
-        accent: '#A58BFA',
-        soft: '#29263B',
-        softText: '#C5B5FF',
-        green: '#66D9A5',
-        red: '#FF7185',
-        orange: '#F0B65E',
-        dangerBg: '#39232D',
+        background: '#111B27',
+        card: '#1C2A38',
+        input: '#162331',
+        text: '#F1F5F9',
+        muted: '#A8B7C7',
+        border: '#344456',
+        primary: '#2DD4BF',
+        primaryLight: '#173E43',
+        accent: '#2DD4BF',
+        accentLight: '#173E43',
+        green: '#65D6A4',
+        greenLight: '#1D4038',
+        red: '#F19AB0',
+        redLight: '#452C38',
+        orange: '#F2B66D',
+        orangeLight: '#453725',
+        blue: '#8DB8F0',
+        blueLight: '#263C55',
         shadow: '#000000',
+        buttonText: '#102A35',
       }
     : {
-        background: '#F8F7FC',
+        background: '#F4F7FA',
         card: '#FFFFFF',
-        input: '#FCFAFD',
-        text: '#29233A',
-        muted: '#817A8D',
-        border: '#E9E3F0',
-        accent: '#7046A5',
-        soft: '#EEE7F7',
-        softText: '#7046A5',
-        green: '#249B70',
-        red: '#DF6475',
-        orange: '#D99835',
-        dangerBg: '#FDECEF',
-        shadow: '#34234F',
+        input: '#F8FAFC',
+        text: '#172B3A',
+        muted: '#64748B',
+        border: '#E2E8F0',
+        primary: '#123B50',
+        primaryLight: '#E5EEF2',
+        accent: '#0D9488',
+        accentLight: '#DDF4F0',
+        green: '#16845D',
+        greenLight: '#E2F3EA',
+        red: '#C45B78',
+        redLight: '#F9E9EE',
+        orange: '#C27A32',
+        orangeLight: '#FBF0E2',
+        blue: '#4779B8',
+        blueLight: '#E8F0FA',
+        shadow: '#123B50',
+        buttonText: '#FFFFFF',
       };
 
   const styles = createStyles(colors, darkMode);
@@ -86,7 +103,6 @@ export default function RemindersScreen({
     'Content-Type': 'application/json',
   };
 
-  // LOAD REMINDERS
   const fetchReminders = useCallback(async () => {
     if (!accessToken) {
       setLoading(false);
@@ -95,10 +111,7 @@ export default function RemindersScreen({
 
     try {
       const response = await fetch(API_URL, {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
+        headers,
       });
 
       if (!response.ok) {
@@ -125,7 +138,6 @@ export default function RemindersScreen({
     fetchReminders();
   }, [fetchReminders]);
 
-  // CHECK OVERDUE
   const isOverdue = (reminder) => {
     if (reminder.is_completed) return false;
 
@@ -134,7 +146,6 @@ export default function RemindersScreen({
     return new Date(dateTime) < new Date();
   };
 
-  // CHECK DUE NOTIFICATIONS
   const checkDueReminders = useCallback(() => {
     const now = new Date();
 
@@ -175,7 +186,6 @@ export default function RemindersScreen({
     return () => clearInterval(interval);
   }, [checkDueReminders]);
 
-  // ENABLE BROWSER NOTIFICATIONS
   const enableNotifications = async () => {
     if (
       Platform.OS !== 'web' ||
@@ -202,18 +212,16 @@ export default function RemindersScreen({
     }
   };
 
-  // RESET FORM
   const resetForm = () => {
     setTitle('');
     setDescription('');
-    setReminderDate(new Date().toISOString().slice(0, 10));
+    setReminderDate(getLocalDate());
     setReminderTime('09:00');
     setPriority('Medium');
     setEditingId(null);
     setShowForm(false);
   };
 
-  // SAVE OR UPDATE
   const saveReminder = async () => {
     if (!title.trim()) {
       setMessage('Please enter a reminder title.');
@@ -299,7 +307,6 @@ export default function RemindersScreen({
     }
   };
 
-  // EDIT REMINDER
   const editReminder = (reminder) => {
     setTitle(reminder.title || '');
     setDescription(reminder.description || '');
@@ -313,7 +320,6 @@ export default function RemindersScreen({
     setMessage('');
   };
 
-  // COMPLETE / UNCOMPLETE
   const toggleComplete = async (reminder) => {
     try {
       const response = await fetch(`${API_URL}${reminder.id}/`, {
@@ -328,6 +334,10 @@ export default function RemindersScreen({
         throw new Error('Could not update reminder.');
       }
 
+      if (!reminder.is_completed) {
+        notifiedIds.current.add(String(reminder.id));
+      }
+
       setMessage(
         reminder.is_completed
           ? 'Reminder marked as pending.'
@@ -340,7 +350,6 @@ export default function RemindersScreen({
     }
   };
 
-  // DELETE REMINDER
   const deleteReminder = (reminder) => {
     const confirmDelete = async () => {
       try {
@@ -381,7 +390,6 @@ export default function RemindersScreen({
     }
   };
 
-  // FILTER AND COUNTS
   const completedCount = reminders.filter(
     (item) => item.is_completed
   ).length;
@@ -436,7 +444,6 @@ export default function RemindersScreen({
     return `${parts[2]}/${parts[1]}/${parts[0]}`;
   };
 
-  // REMINDER CARD
   const renderReminder = (reminder) => (
     <View style={styles.reminderCard} key={reminder.id}>
       <View style={styles.reminderTop}>
@@ -474,7 +481,12 @@ export default function RemindersScreen({
           style={[
             styles.priorityBadge,
             {
-              backgroundColor: `${priorityColor(reminder.priority)}20`,
+              backgroundColor:
+                reminder.priority === 'High'
+                  ? colors.redLight
+                  : reminder.priority === 'Low'
+                    ? colors.greenLight
+                    : colors.orangeLight,
             },
           ]}
         >
@@ -532,7 +544,6 @@ export default function RemindersScreen({
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
-      {/* HEADER */}
       <View style={styles.breadcrumb}>
         {onBack && (
           <TouchableOpacity onPress={onBack}>
@@ -558,6 +569,11 @@ export default function RemindersScreen({
               resetForm();
             } else {
               setEditingId(null);
+              setTitle('');
+              setDescription('');
+              setReminderDate(getLocalDate());
+              setReminderTime('09:00');
+              setPriority('Medium');
               setShowForm(true);
             }
           }}
@@ -568,7 +584,6 @@ export default function RemindersScreen({
         </TouchableOpacity>
       </View>
 
-      {/* NOTIFICATION CARD */}
       <View style={styles.notificationCard}>
         <View style={styles.notificationIconBox}>
           <Text style={styles.notificationIcon}>🔔</Text>
@@ -601,12 +616,11 @@ export default function RemindersScreen({
         </TouchableOpacity>
       </View>
 
-      {/* STATISTICS */}
       <View style={styles.statsRow}>
         <View style={styles.statCard}>
           <View style={styles.statIconRow}>
             <View style={styles.statIconBox}>
-              <Text style={styles.statIcon}>📋</Text>
+              <Text style={styles.statIcon}>▤</Text>
             </View>
             <Text style={styles.statNumber}>{reminders.length}</Text>
           </View>
@@ -614,43 +628,36 @@ export default function RemindersScreen({
         </View>
 
         <View style={styles.statCard}>
-          <View style={styles.statIconRow}>
-            <View style={[styles.statIconBox, styles.greenIconBox]}>
-              <Text style={styles.statIcon}>◷</Text>
-            </View>
-            <Text style={[styles.statNumber, { color: colors.green }]}>
-              {upcomingCount}
-            </Text>
+          <View style={[styles.statIconBox, styles.greenIconBox]}>
+            <Text style={[styles.statIcon, { color: colors.green }]}>◷</Text>
           </View>
+          <Text style={[styles.statNumber, { color: colors.green }]}>
+            {upcomingCount}
+          </Text>
           <Text style={styles.statLabel}>Upcoming</Text>
         </View>
 
         <View style={styles.statCard}>
-          <View style={styles.statIconRow}>
-            <View style={[styles.statIconBox, styles.redIconBox]}>
-              <Text style={styles.statIcon}>!</Text>
-            </View>
-            <Text style={[styles.statNumber, { color: colors.red }]}>
-              {overdueCount}
-            </Text>
+          <View style={[styles.statIconBox, styles.redIconBox]}>
+            <Text style={[styles.statIcon, { color: colors.red }]}>!</Text>
           </View>
+          <Text style={[styles.statNumber, { color: colors.red }]}>
+            {overdueCount}
+          </Text>
           <Text style={styles.statLabel}>Overdue</Text>
         </View>
 
         <View style={styles.statCard}>
-          <View style={styles.statIconRow}>
-            <View style={[styles.statIconBox, styles.purpleIconBox]}>
-              <Text style={styles.statIcon}>✓</Text>
-            </View>
-            <Text style={[styles.statNumber, { color: colors.accent }]}>
-              {completedCount}
-            </Text>
+          <View style={[styles.statIconBox, styles.completedIconBox]}>
+            <Text style={[styles.statIcon, { color: colors.accent }]}>✓</Text>
           </View>
+          <Text style={[styles.statNumber, { color: colors.accent }]}>
+            {completedCount}
+          </Text>
           <Text style={styles.statLabel}>Completed</Text>
         </View>
       </View>
 
-      {/* MESSAGE */}
       {!!message && (
         <TouchableOpacity
           style={styles.messageBox}
@@ -661,7 +668,6 @@ export default function RemindersScreen({
         </TouchableOpacity>
       )}
 
-      {/* ADD / EDIT FORM */}
       {showForm && (
         <View style={styles.formCard}>
           <View style={styles.formHeader}>
@@ -762,7 +768,7 @@ export default function RemindersScreen({
             disabled={saving}
           >
             {saving ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={colors.buttonText} />
             ) : (
               <Text style={styles.saveButtonText}>
                 {editingId ? 'Update Reminder' : 'Save Reminder'}
@@ -772,7 +778,6 @@ export default function RemindersScreen({
         </View>
       )}
 
-      {/* REMINDERS SECTION */}
       <View style={styles.sectionHeader}>
         <View>
           <Text style={styles.sectionTitle}>Your Reminders</Text>
@@ -782,7 +787,6 @@ export default function RemindersScreen({
         </View>
       </View>
 
-      {/* SEARCH */}
       <View style={styles.searchBox}>
         <Text style={styles.searchIcon}>⌕</Text>
         <TextInput
@@ -799,7 +803,6 @@ export default function RemindersScreen({
         )}
       </View>
 
-      {/* FILTERS */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -827,7 +830,6 @@ export default function RemindersScreen({
         ))}
       </ScrollView>
 
-      {/* REMINDER LIST */}
       {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.accent} />
@@ -869,7 +871,6 @@ export default function RemindersScreen({
   );
 }
 
-// STYLES
 const createStyles = (colors, darkMode) =>
   StyleSheet.create({
     container: {
@@ -944,13 +945,13 @@ const createStyles = (colors, darkMode) =>
     },
 
     headerAddText: {
-      color: '#FFFFFF',
+      color: colors.buttonText,
       fontSize: 13,
       fontWeight: '800',
     },
 
     notificationCard: {
-      backgroundColor: colors.soft,
+      backgroundColor: colors.primaryLight,
       borderRadius: 19,
       padding: 19,
       flexDirection: 'row',
@@ -959,6 +960,7 @@ const createStyles = (colors, darkMode) =>
       gap: 14,
       borderWidth: 1,
       borderColor: colors.border,
+      flexWrap: 'wrap',
     },
 
     notificationIconBox: {
@@ -976,6 +978,7 @@ const createStyles = (colors, darkMode) =>
 
     notificationContent: {
       flex: 1,
+      minWidth: 150,
     },
 
     notificationTitle: {
@@ -999,7 +1002,7 @@ const createStyles = (colors, darkMode) =>
     },
 
     notificationButtonText: {
-      color: '#FFFFFF',
+      color: colors.buttonText,
       fontWeight: '800',
       fontSize: 12,
     },
@@ -1046,21 +1049,21 @@ const createStyles = (colors, darkMode) =>
       width: 37,
       height: 37,
       borderRadius: 12,
-      backgroundColor: colors.soft,
+      backgroundColor: colors.primaryLight,
       alignItems: 'center',
       justifyContent: 'center',
     },
 
     greenIconBox: {
-      backgroundColor: darkMode ? '#203B35' : '#E5F5EF',
+      backgroundColor: colors.greenLight,
     },
 
     redIconBox: {
-      backgroundColor: colors.dangerBg,
+      backgroundColor: colors.redLight,
     },
 
-    purpleIconBox: {
-      backgroundColor: colors.soft,
+    completedIconBox: {
+      backgroundColor: colors.accentLight,
     },
 
     statIcon: {
@@ -1073,17 +1076,18 @@ const createStyles = (colors, darkMode) =>
       fontSize: 27,
       fontWeight: '800',
       color: colors.text,
+      marginTop: 12,
     },
 
     statLabel: {
       fontSize: 12,
       color: colors.muted,
-      marginTop: 12,
+      marginTop: 9,
       fontWeight: '600',
     },
 
     messageBox: {
-      backgroundColor: colors.soft,
+      backgroundColor: colors.primaryLight,
       borderRadius: 13,
       padding: 14,
       marginBottom: 22,
@@ -1093,7 +1097,7 @@ const createStyles = (colors, darkMode) =>
     },
 
     messageText: {
-      color: colors.softText,
+      color: colors.accent,
       fontWeight: '600',
       flex: 1,
       fontSize: 13,
@@ -1158,7 +1162,7 @@ const createStyles = (colors, darkMode) =>
       width: 34,
       height: 34,
       borderRadius: 11,
-      backgroundColor: colors.soft,
+      backgroundColor: colors.primaryLight,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -1240,7 +1244,7 @@ const createStyles = (colors, darkMode) =>
     },
 
     saveButtonText: {
-      color: '#FFFFFF',
+      color: colors.buttonText,
       fontWeight: '800',
       fontSize: 14,
     },
@@ -1306,7 +1310,7 @@ const createStyles = (colors, darkMode) =>
     },
 
     activeFilterText: {
-      color: '#FFFFFF',
+      color: colors.buttonText,
     },
 
     reminderCard: {
@@ -1357,7 +1361,7 @@ const createStyles = (colors, darkMode) =>
     },
 
     checkText: {
-      color: '#FFFFFF',
+      color: colors.buttonText,
       fontWeight: '800',
       fontSize: 13,
     },
@@ -1438,7 +1442,7 @@ const createStyles = (colors, darkMode) =>
     },
 
     editButton: {
-      backgroundColor: colors.soft,
+      backgroundColor: colors.primaryLight,
       paddingHorizontal: 15,
       paddingVertical: 9,
       borderRadius: 9,
@@ -1451,7 +1455,7 @@ const createStyles = (colors, darkMode) =>
     },
 
     deleteButton: {
-      backgroundColor: colors.dangerBg,
+      backgroundColor: colors.redLight,
       paddingHorizontal: 15,
       paddingVertical: 9,
       borderRadius: 9,
@@ -1488,7 +1492,7 @@ const createStyles = (colors, darkMode) =>
       width: 65,
       height: 65,
       borderRadius: 20,
-      backgroundColor: colors.soft,
+      backgroundColor: colors.primaryLight,
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: 15,
@@ -1521,7 +1525,7 @@ const createStyles = (colors, darkMode) =>
     },
 
     emptyAddText: {
-      color: '#FFFFFF',
+      color: colors.buttonText,
       fontWeight: '700',
       fontSize: 12,
     },
